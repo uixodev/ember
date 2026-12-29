@@ -41,7 +41,7 @@ vec3 hsl(float h, float s, float l) {
 void main() {
   // rainbow bands that run around the outline
   float h = fract(vP.y * 2.6 + vP.x * 2.2 + vP.z * 1.4 + uTime * 0.4);
-  gl_FragColor = vec4(hsl(h, 1.0, 0.64), 1.0);
+  gl_FragColor = vec4(hsl(h, 0.62, 0.84), 1.0);
 }`;
 
 export function buildGem(color: PaletteId, rarity: Rarity, holo: THREE.Material, glowTex: THREE.Texture): GemModel {
@@ -76,7 +76,7 @@ export function buildGem(color: PaletteId, rarity: Rarity, holo: THREE.Material,
     rainbow = new THREE.ShaderMaterial({ uniforms: { uTime: { value: 0 } }, vertexShader: EDGE_VERT, fragmentShader: EDGE_FRAG, side: THREE.BackSide });
     mats.push(rainbow);
     const hull = new THREE.Mesh(geo, rainbow);
-    hull.scale.setScalar(1.17);
+    hull.scale.setScalar(1.13);
     stone.add(hull);
   }
 
@@ -117,8 +117,8 @@ export function buildGem(color: PaletteId, rarity: Rarity, holo: THREE.Material,
       if (glow) (glow.material as THREE.SpriteMaterial).opacity = (rarity === 'rare' ? 0.3 : 0.5) + Math.sin(t * 3) * 0.12;
       if (rainbow) {
         rainbow.uniforms.uTime.value = t;
-        if (glow) (glow.material as THREE.SpriteMaterial).color.setHSL((t * 0.2) % 1, 0.9, 0.62);
-        sparks.forEach((sp, i) => (sp.material as THREE.MeshBasicMaterial).color.setHSL((t * 0.3 + i * 0.25) % 1, 0.9, 0.78));
+        if (glow) (glow.material as THREE.SpriteMaterial).color.setHSL((t * 0.2) % 1, 0.55, 0.82);
+        sparks.forEach((sp, i) => (sp.material as THREE.MeshBasicMaterial).color.setHSL((t * 0.3 + i * 0.25) % 1, 0.6, 0.88));
       }
       sparks.forEach((s, i) => {
         const a = t * 1.6 + i * (Math.PI * 2 / sparks.length);
