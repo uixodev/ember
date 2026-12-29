@@ -117,6 +117,8 @@ export default function Campfire3DPreview() {
   const [ground, setGround] = useState<GroundGem[]>(() => stored.data.ground);
   const [journal, setJournal] = useState<JournalEntry[]>(() => stored.data.journal);
   const [journalOpen, setJournalOpen] = useState(false);
+  // the thoughts of a fire only show once you have tapped that fire; tapping the ground hides them again
+  const [revealed, setRevealed] = useState<string | null>(null);
   const [thoughtsOf, setThoughtsOf] = useState<string | null>(null);
   const [thoughtEdit, setThoughtEdit] = useState<{ fireId: string; id: string | null } | null>(null);
   const gemTapRef = useRef<(id: string) => void>(() => undefined);
@@ -278,7 +280,7 @@ export default function Campfire3DPreview() {
       const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
       const world = new CampfireWorld(canvas, {
         onFrame,
-        onSelectFire: (id) => { if (id) { setSel(id); setPop({ id, key: Date.now(), up: false }); if (burningCountRef.current(id) > 0) setPanel('burning'); } },
+        onSelectFire: (id) => { setRevealed(id); if (id) { setSel(id); setPop({ id, key: Date.now(), up: false }); if (burningCountRef.current(id) > 0) setPanel('burning'); } },
         onDrag: (s) => setDrag(s.dragging ? s : null),
         onDrop: (fireId, kind, stickId) => {
           if (frozenRef.current.has(fireId)) { worldRef.current?.returnStick(stickId); play('error'); setToast({ key: Date.now(), text: 'This fire is frozen. Unfreeze it to feed it.' }); return; }
@@ -726,7 +728,7 @@ export default function Campfire3DPreview() {
           aria-label={`${f.area.name || 'Fire'}: ${n} ${n === 1 ? 'task' : 'tasks'} burning. Open them`} onClick={() => { setSel(f.area.id); setPanel('burning'); }}>
           {f.burning!.slice(-6).map((t) => <WoodPic key={t.id} kind={t.kind} icons={icons} />)}
         </button>); })}
-      {!placingId && !drag && shown.flatMap((f) => { const bl = bubblesOf(f.thoughts, peek); return bl.map(({ thought: t, peek: isPeek }, slot) => {
+      {!placingId && !drag && shown.flatMap((f) => { const bl = f.area.id === revealed ? bubblesOf(f.thoughts, peek) : []; return bl.map(({ thought: t, peek: isPeek }, slot) => {
         const total = f.thoughts?.length ?? 0;
         return (
           <button key={`${f.area.id}${t.id}`} type="button" ref={(el) => { const k = `${f.area.id}|${t.id}`; if (el) bubbleEls.current.set(k, el); else bubbleEls.current.delete(k); }}
@@ -970,7 +972,7 @@ export default function Campfire3DPreview() {
               {chosen.frozen
                 ? <button type="button" className="c3-act ice" onClick={() => setFrozen([chosen.area.id], false)}>Unfreeze</button>
                 : <button type="button" className={`c3-act${panel === 'cool' ? ' on' : ''}`} aria-expanded={panel === 'cool'} onClick={() => togglePanel('cool')}>Cool</button>}
-              <button type="button" className="c3-act c3-act-icon" aria-label="Add a thought" onClick={() => setThoughtEdit({ fireId: chosen.area.id, id: null })}>
+              <button type="button" className="c3-act c3-act-icon" aria-label="Add a thought" onClick={() => { setRevealed(chosen.area.id); setThoughtEdit({ fireId: chosen.area.id, id: null }); }}>
                 <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z" fill="none" stroke="currentColor" strokeWidth="2.200" strokeLinejoin="round" /><path d="M12 8.500v5M9.500 11h5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
               </button>
               {(chosen.burning?.length ?? 0) > 0 && (
