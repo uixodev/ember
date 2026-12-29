@@ -13,6 +13,9 @@ export function BurningPanel({ icons, fireName, tasks, now, onDone, onReorder, o
   const [dragId, setDragId] = useState<string | null>(null);
   const list = useRef<HTMLUListElement>(null);
   const [editing, setEditing] = useState<string | null>(null);
+  // fold the list away to see the fire behind it; the choice is remembered
+  const [folded, setFolded] = useState(() => { try { return window.localStorage.getItem('ember:burn-folded') === '1'; } catch { return false; } });
+  const fold = (v: boolean) => { setFolded(v); try { window.localStorage.setItem('ember:burn-folded', v ? '1' : '0'); } catch { /* not remembered */ } };
   const ids = order ?? tasks.map((t) => t.id);
   const byId = new Map(tasks.map((t) => [t.id, t]));
   const shownTasks = ids.map((id) => byId.get(id)).filter((t): t is Burning => !!t);
@@ -43,9 +46,15 @@ export function BurningPanel({ icons, fireName, tasks, now, onDone, onReorder, o
   };
 
   return (
-    <section className="c3-panel" aria-label={`Tasks burning in ${fireName}`}>
-      <div className="c3-panel-head"><b>Burning in {fireName || 'this fire'}</b><button type="button" className="c3-x" aria-label="Close" onClick={onClose}>×</button></div>
-      {tasks.length === 0 ? (
+    <section className={`c3-panel${folded ? ' bn-folded' : ''}`} aria-label={`Tasks burning in ${fireName}`}>
+      <div className="c3-panel-head">
+        <button type="button" className="bn-fold" aria-expanded={!folded} aria-label={folded ? 'Show the tasks' : 'Hide the tasks'} onClick={() => fold(!folded)}>
+          <b>Burning in {fireName || 'this fire'}{folded && tasks.length > 0 ? ` · ${tasks.length}` : ''}</b>
+          <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" style={{ transform: folded ? 'rotate(180deg)' : undefined }}><path d="m6 9 6 6 6-6" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" fill="none" /></svg>
+        </button>
+        <button type="button" className="c3-x" aria-label="Close" onClick={onClose}>×</button>
+      </div>
+      {folded ? null : tasks.length === 0 ? (
         <span className="camp-size-note">Nothing is burning here. When you feed this fire, choose “In progress”: the wood stays in the fire until you tick the task done.</span>
       ) : (
         <ul className="bn-list" ref={list}>
@@ -70,7 +79,7 @@ export function BurningPanel({ icons, fireName, tasks, now, onDone, onReorder, o
           ))}
         </ul>
       )}
-      {tasks.length > 0 && <span className="camp-size-note">Tick the box when it is done: the log burns up and the fire gets its heat and XP. Tap the text to edit it, drag the dots to reorder.</span>}
+      {!folded && tasks.length > 0 && <span className="camp-size-note">Tick the box when it is done: the log burns up and the fire gets its heat and XP. Tap the text to edit it, drag the dots to reorder.</span>}
     </section>
   );
 }
