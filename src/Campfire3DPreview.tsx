@@ -93,6 +93,21 @@ type Tab = 'size' | 'colour' | 'style' | 'creature' | 'level';
 // fixed stars, so the sky does not change between visits
 const STARS = Array.from({ length: 70 }, (_, i) => { const r = (n: number) => { const x = Math.sin(i * 12.9898 + n * 78.233) * 43758.5453; return x - Math.floor(x); }; return { x: r(1) * 100, y: r(2) * 70, r: 1 + Math.round(r(3) * 1.6), d: r(4) * 4 }; });
 
+/** Shrink a bubble to its text: wrapped lines leave an empty strip on the right of a fixed-width box, so measure the longest line. */
+function fitBubble(el: HTMLElement): void {
+  const span = el.querySelector('span');
+  if (!span) return;
+  el.style.width = '';
+  const range = document.createRange();
+  range.selectNodeContents(span);
+  const rects = [...range.getClientRects()];
+  if (!rects.length) return;
+  const line = Math.max(...rects.map((r) => r.width));
+  const pad = el.offsetWidth - span.clientWidth; // padding, and the count badge if there is one
+  const want = Math.ceil(line + pad + 1);
+  if (want < el.offsetWidth) el.style.width = `${want}px`;
+}
+
 export default function Campfire3DPreview() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const worldRef = useRef<CampfireWorld | null>(null);
@@ -743,7 +758,7 @@ export default function Campfire3DPreview() {
       {!placingId && !drag && shown.flatMap((f) => { const bl = f.area.id === revealed ? bubblesOf(f.thoughts) : []; return bl.map(({ thought: t, peek: isPeek }, slot) => {
         const total = f.thoughts?.length ?? 0;
         return (
-          <button key={`${f.area.id}${t.id}`} type="button" ref={(el) => { const k = `${f.area.id}|${t.id}`; if (el) bubbleEls.current.set(k, el); else bubbleEls.current.delete(k); }}
+          <button key={`${f.area.id}${t.id}`} type="button" ref={(el) => { const k = `${f.area.id}|${t.id}`; if (el) { bubbleEls.current.set(k, el); fitBubble(el); } else bubbleEls.current.delete(k); }}
             className={`c3-bubble ${t.look ?? 'glass'}${isPeek ? ' peek' : ' pinned'}`}
             data-fire={f.area.id} data-slot={slot} data-dx={t.dx ?? 0} data-dy={t.dy ?? 0} style={{ opacity: 0, ['--d' as string]: `${(slot * 0.7).toFixed(1)}s` }}
             aria-label={isPeek ? `${total} ${total === 1 ? 'thought' : 'thoughts'}. Newest: ${t.text}. Tap to read them` : `Pinned thought: ${t.text}. Tap to edit, drag to move`}

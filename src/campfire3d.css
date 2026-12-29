@@ -892,3 +892,5 @@ button.c3-line { padding: 0; min-height: 28px; margin: 0; }
 .c3-bubble.ocean em { background: #fff; color: #1B1856; }
 .c3-bubble.black { color: #fff; box-shadow: inset 0 0 0 1.500px rgba(255, 255, 255, .3); }
 .c3-bubble.black em { background: #fff; color: #1B1856; }
+.c3-bubble span { text-wrap: balance; }
+.c3-bubble.pinned { width: 150px; }
