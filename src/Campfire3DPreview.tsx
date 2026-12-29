@@ -470,8 +470,11 @@ export default function Campfire3DPreview() {
   }, [panel, tab, pickColor]);
   // Customising: the camera comes in close to the fire and only the panel stays at the bottom.
   const wasCustomising = useRef(false);
+  // on a wide screen there is room for the bar at the bottom while a panel is open, and the fire can come in closer
+  const [wide, setWide] = useState(() => window.matchMedia('(min-width: 900px)').matches);
+  useEffect(() => { const m = window.matchMedia('(min-width: 900px)'); const on = () => setWide(m.matches); m.addEventListener('change', on); return () => m.removeEventListener('change', on); }, []);
   useEffect(() => {
-    if (panel === 'customise' && sel) { worldRef.current?.focusFire(sel); wasCustomising.current = true; }
+    if (panel === 'customise' && sel) { worldRef.current?.focusFire(sel, wide ? 0.75 : 0.5, wide ? 17 : Infinity); wasCustomising.current = true; }
     else if (wasCustomising.current && panel !== 'customise') { wasCustomising.current = false; worldRef.current?.flyTo(VIEWS[viewIndex.current]); }
   }, [panel, sel]);
   const togglePanel = (p: Exclude<Panel, null>) => { setToolsOpen(false); setPanel((cur) => (cur === p ? null : p)); };
@@ -718,7 +721,7 @@ export default function Campfire3DPreview() {
             </div>
           </div>
         )}
-        {chosen && !drag && !placingId && panel !== 'customise' && (
+        {chosen && !drag && !placingId && (panel !== 'customise' || wide) && (
           <div className="c3-focus compact">
             {(() => { const xp = progressInLevel(chosen.xp); const info = TIERS[chosen.tier - 1]; return (
               <div className="c3-stats">
@@ -754,7 +757,7 @@ export default function Campfire3DPreview() {
           </div>
         )}
 
-        {panel !== 'customise' && !placingId && <section className="c3-dock" aria-label="Your wood">
+        {(panel !== 'customise' || wide) && !placingId && <section className="c3-dock" aria-label="Your wood">
           {(Object.keys(STICKS) as StickKind[]).map((k) => (
             <button key={k} type="button" title={STICKS[k].name} className={`c3-slot${held === k ? ' held' : ''}`}
               aria-label={`${STICKS[k].name}, adds ${STICKS[k].gain} percent. Drag onto a fire, or press Enter to feed the selected fire.`}

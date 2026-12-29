@@ -516,14 +516,14 @@ export class CampfireWorld {
   private focusTarget: THREE.Vector3 | null = null;
 
   /** Glide the camera in close to one fire. */
-  focusFire(id: string): void {
+  focusFire(id: string, closeness = 0.5, farthest = Infinity): void {
     this.boost(2500);
     const f = this.fires.get(id);
     if (!f) return;
     this.focusTarget = new THREE.Vector3(f.pos.x, 0.7, f.pos.z);
     const from = this.current();
     this.controls.autoRotate = false;
-    this.fly = { from, to: { azimuth: from.azimuth, polar: 1.0, distance: Math.max(this.controls.minDistance, this.baseDistance * 0.5) }, t: 0 };
+    this.fly = { from, to: { azimuth: from.azimuth, polar: 1.0, distance: Math.max(this.controls.minDistance, Math.min(farthest, this.baseDistance * closeness)) }, t: 0 };
   }
 
   /** Is this spot on the ground inside the part of the screen the controls leave free? */
