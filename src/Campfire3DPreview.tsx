@@ -9,6 +9,7 @@ import { LevelUp } from './campfire3d/LevelUp';
 import { Shield } from './campfire3d/Shield';
 import { TIERS, WOOD_XP, levelOfXp, progressInLevel, tierOfLevel, xpMultiplier, xpToReach, type Tier } from './campfire3d/mastery';
 import { CollectionScreen } from './campfire3d/CollectionScreen';
+import { RankingScreen } from './campfire3d/RankingScreen';
 import { Gem } from './campfire3d/Gem';
 import { RARITIES, addGem, emptyCollection, recordFeed, rollGem, type Collection, type GemDrop } from './campfire3d/collection';
 import { DEFAULT_RUIN_HOURS, HOUR, RUIN_CHOICES, coldForMs, deadForMs, drainPerHour, msUntilNoXp, ruinProgress, xpAfterCold } from './campfire3d/neglect';
@@ -104,6 +105,7 @@ export default function Campfire3DPreview() {
   const gemTapRef = useRef<(id: string) => void>(() => undefined);
   const frozenRef = useRef<Set<string>>(new Set());
   const [collectOpen, setCollectOpen] = useState(false);
+  const [rankOpen, setRankOpen] = useState(false);
   const [cloudEmail, setCloudEmail] = useState('');
   const [cloudPassword, setCloudPassword] = useState('');
   const [pwDone, setPwDone] = useState(false);
@@ -521,6 +523,9 @@ export default function Campfire3DPreview() {
         <button type="button" className={`c3-round${moving ? ' on' : ''}`} aria-label="Move fires" aria-pressed={moving} onClick={() => { setMoving((m) => !m); setPanel(null); setHint(false); }}>
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" fill="none" /></svg>
         </button>
+        <button type="button" className="c3-round" aria-label="Ranking" onClick={() => { setRankOpen(true); setToolsOpen(false); }}>
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V12M12 20V5M19 20v-5" stroke="currentColor" strokeWidth="2.800" strokeLinecap="round" fill="none" /></svg>
+        </button>
         <button type="button" className="c3-round" aria-label="Gems" onClick={() => { setCollectOpen(true); setToolsOpen(false); }}>
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 20 9 12 21 4 9Z" fill="none" stroke="currentColor" strokeWidth="2.200" strokeLinejoin="round" /><path d="M4 9h16M9 9l3 12 3-12M9 9l3-6 3 6" fill="none" stroke="currentColor" strokeWidth="1.600" strokeLinejoin="round" /></svg>
         </button>
@@ -796,6 +801,14 @@ export default function Campfire3DPreview() {
           {toast.gem && <Gem color={toast.gem.color} rarity={toast.gem.rarity} size={30} />}
           <span>{toast.text}</span>
         </div>
+      )}
+      {rankOpen && (
+        <RankingScreen
+          now={now} events={events}
+          rows={shown.map((f) => ({ id: f.area.id, name: f.area.name, swatch: PALETTES[f.color].swatch, level: f.lvl, tier: f.tier, xp: f.xp, heat: f.pct, frozen: f.frozen, ruined: f.ruin >= 1 }))}
+          onPick={(id) => { setRankOpen(false); setSel(id); setFocusId(id); }}
+          onClose={() => setRankOpen(false)}
+        />
       )}
       {collectOpen && <CollectionScreen collection={collection} onGround={ground.length} onClose={() => setCollectOpen(false)} />}
       {logOpen && (

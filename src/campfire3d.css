@@ -540,3 +540,27 @@ button.c3-line { padding: 0; min-height: 28px; margin: 0; }
 @media (min-width: 600px) and (max-width: 899px) {
   .c3-app { max-width: 600px; }
 }
+
+/* ---- Ranking ---- */
+.rk-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.rk-card { display: grid; gap: 2px; padding: 10px 12px; border: 0; border-radius: 16px; background: rgba(255, 255, 255, .1); color: #fff; text-align: left; cursor: pointer; touch-action: manipulation; min-height: 44px; }
+.rk-card span { font: 650 11px/1.2 var(--font); color: var(--ink-2); text-transform: uppercase; letter-spacing: .05em; }
+.rk-card b { font: 800 16px/1.2 var(--font); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rk-card i { font: 700 13px/1.2 var(--font); font-style: normal; color: #BDB2FF; }
+.rk-period { display: flex; gap: 6px; margin-bottom: 10px; }
+.rk-chip { min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .1); color: #fff; font: 650 13px/1 var(--font); cursor: pointer; touch-action: manipulation; }
+.rk-chip.on { background: #fff; color: var(--navy); }
+.rk-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.rk-row { width: 100%; display: grid; grid-template-columns: 30px 12px minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 8px 12px 8px 8px; border: 0; border-radius: 16px; background: rgba(255, 255, 255, .08); color: #fff; text-align: left; cursor: pointer; touch-action: manipulation; min-height: 52px; }
+.rk-row:hover { background: rgba(255, 255, 255, .14); }
+.rk-rank { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .12); font: 800 14px/1 var(--font); }
+.rk-rank.medal { color: #1C1850; }
+.rk-dot { width: 12px; height: 12px; border-radius: 50%; }
+.rk-main { display: grid; gap: 5px; min-width: 0; }
+.rk-name { font: 750 15px/1.15 var(--font); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rk-bar { display: block; height: 7px; border-radius: 999px; background: rgba(15, 12, 60, .55); overflow: hidden; }
+.rk-bar i { display: block; height: 100%; border-radius: 999px; transition: width .5s var(--ease-out, ease-out); }
+.rk-shield { display: grid; place-items: center; }
+.rk-val { font: 750 13px/1.2 var(--font); color: #BDB2FF; text-align: right; min-width: 70px; }
+@media (min-width: 900px) { .rk-screen { inset: 28px calc(50% - 400px); } .rk-top { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 420px) { .rk-shield { display: none; } .rk-row { grid-template-columns: 30px 12px minmax(0, 1fr) auto; } }
