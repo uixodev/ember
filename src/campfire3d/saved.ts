@@ -1,3 +1,4 @@
+import { thoughtsFrom, type Thought } from './thoughts';
 import { journalFrom, type JournalEntry } from './journal';
 import { ashFrom, burningFrom, type Ashed, type Burning } from './burning';
 import type { Area } from '../model/types';
@@ -36,6 +37,8 @@ export interface Fire {
   burning?: Burning[];
   /** Tasks that have burned down: the fire's history of what you finished. */
   ash?: Ashed[];
+  /** Short messages that sit beside the fire like speech bubbles. */
+  thoughts?: Thought[];
 }
 
 export interface Saved { fires: Fire[]; events: LogEvent[]; collection: Collection; /** Gems still lying on the ground, waiting to be picked up. */ ground: GroundGem[]; /** The journal: one entry per day. */ journal: JournalEntry[] }
@@ -72,6 +75,7 @@ function fireFrom(raw: unknown): Fire | null {
     main: r.main === true ? true : undefined,
     burning: burningFrom(r.burning),
     ash: ashFrom(r.ash),
+    thoughts: thoughtsFrom(r.thoughts),
     pos: p && typeof p.x === 'number' && typeof p.z === 'number' ? { x: num(p.x, -40, 40, 0), z: num(p.z, -40, 40, 0) } : undefined,
   };
 }

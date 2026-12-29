@@ -15,6 +15,8 @@ import { RankingScreen } from './campfire3d/RankingScreen';
 import { TasksScreen } from './campfire3d/TasksScreen';
 import { JournalScreen } from './campfire3d/JournalScreen';
 import { saveEntry, type JournalEntry } from './campfire3d/journal';
+import { addThought, bubblesOf, editThought, removeThought } from './campfire3d/thoughts';
+import { ThoughtEditor } from './campfire3d/ThoughtEditor';
 import { addAsh, addBurning, finishBurning, relightAsh } from './campfire3d/burning';
 import { BurningPanel, WoodPic } from './campfire3d/BurningPanel';
 import { Gem } from './campfire3d/Gem';
@@ -114,6 +116,7 @@ export default function Campfire3DPreview() {
   const [ground, setGround] = useState<GroundGem[]>(() => stored.data.ground);
   const [journal, setJournal] = useState<JournalEntry[]>(() => stored.data.journal);
   const [journalOpen, setJournalOpen] = useState(false);
+  const [thoughtEdit, setThoughtEdit] = useState<{ fireId: string; id: string | null } | null>(null);
   const gemTapRef = useRef<(id: string) => void>(() => undefined);
   const frozenRef = useRef<Set<string>>(new Set());
   const [collectOpen, setCollectOpen] = useState(false);
@@ -221,9 +224,16 @@ export default function Campfire3DPreview() {
   // the level shield floats over the fire it belongs to
   const burningCountRef = useRef<(id: string) => number>(() => 0);
   const chipEls = useRef(new Map<string, HTMLElement>());
+  const bubbleEls = useRef(new Map<string, HTMLElement>());
   const onFrame = useCallback((labels: LabelPos[]) => {
     // the task chips stay over their fires
     for (const l of labels) {
+      // the thoughts stand beside the fire like speech bubbles, on the side that has room
+      const bub = bubbleEls.current.get(l.id);
+      if (bub) {
+        const flip = l.ax > window.innerWidth - 190;
+        if (l.inView && l.ax > -40 && l.ax < window.innerWidth + 40) { bub.dataset.flip = flip ? '1' : ''; bub.style.transform = flip ? `translate(${(l.ax - 54).toFixed(1)}px, ${(l.ay + 14).toFixed(1)}px) translate(-100%, 0)` : `translate(${(l.ax + 54).toFixed(1)}px, ${(l.ay + 14).toFixed(1)}px)`; bub.style.opacity = ''; bub.style.pointerEvents = ''; } else { bub.style.opacity = '0'; bub.style.pointerEvents = 'none'; }
+      }
       const c = chipEls.current.get(l.id);
       if (!c) continue;
       if (l.inView && l.ax > -20 && l.ax < window.innerWidth + 20) { c.style.transform = `translate(${l.ax.toFixed(1)}px, ${l.ay.toFixed(1)}px) translate(-50%, 4px)`; c.style.opacity = ''; c.style.pointerEvents = ''; } else { c.style.opacity = '0'; c.style.pointerEvents = 'none'; }
@@ -387,6 +397,14 @@ export default function Campfire3DPreview() {
     if (drop) window.setTimeout(() => spawnGem(fire, drop), 1500);
     setEvents((all) => [...all, { id: Date.now(), areaId: fire.area.id, areaName: fire.area.name, swatch: PALETTES[fire.color].swatch, at: Date.now(), note, minutes, gain, xp: earned }]);
   };
+
+  // thoughts beside a fire
+  const saveThought = (fireId: string, id: string | null, text: string) => {
+    if (id === null) setFires((all) => all.map((f) => (f.area.id === fireId ? { ...f, thoughts: addThought(f.thoughts, `h${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, text, Date.now()) } : f)));
+    else setFires((all) => all.map((f) => (f.area.id === fireId ? { ...f, thoughts: editThought(f.thoughts, id, text) } : f)));
+    setThoughtEdit(null);
+  };
+  const deleteThought = (fireId: string, id: string) => { setFires((all) => all.map((f) => (f.area.id === fireId ? { ...f, thoughts: removeThought(f.thoughts, id) } : f))); setThoughtEdit(null); };
 
   // change what a task says and when it is due
   const updateTask = (fireId: string, taskId: string, patch: { note: string; due: string | undefined }) =>
@@ -664,6 +682,12 @@ export default function Campfire3DPreview() {
           aria-label={`${f.area.name || 'Fire'}: ${n} ${n === 1 ? 'task' : 'tasks'} burning. Open them`} onClick={() => { setSel(f.area.id); setPanel('burning'); }}>
           {f.burning!.slice(-6).map((t) => <WoodPic key={t.id} kind={t.kind} icons={icons} />)}
         </button>); })}
+      {!placingId && !drag && shown.map((f) => { const list = bubblesOf(f.thoughts, f.area.id === chosen?.area.id); if (list.length === 0) return null; return (
+        <div key={f.area.id} ref={(el) => { if (el) bubbleEls.current.set(f.area.id, el); else bubbleEls.current.delete(f.area.id); }} className="c3-bubbles" style={{ opacity: 0 }}>
+          {list.map((t) => (
+            <button key={t.id} type="button" className="c3-bubble" aria-label={`Thought: ${t.text}. Tap to edit`} onClick={() => { setSel(f.area.id); setThoughtEdit({ fireId: f.area.id, id: t.id }); }}>{t.text}</button>
+          ))}
+        </div>); })}
       <div className="c3-bottom" ref={bottomRef}>
         {panel === 'customise' && chosen && (
           <section className="c3-panel" aria-label={`Customise ${chosen.area.name}`}>
@@ -894,6 +918,9 @@ export default function Campfire3DPreview() {
               {chosen.frozen
                 ? <button type="button" className="c3-act ice" onClick={() => setFrozen([chosen.area.id], false)}>Unfreeze</button>
                 : <button type="button" className={`c3-act${panel === 'cool' ? ' on' : ''}`} aria-expanded={panel === 'cool'} onClick={() => togglePanel('cool')}>Cool</button>}
+              <button type="button" className="c3-act c3-act-icon" aria-label="Add a thought" onClick={() => setThoughtEdit({ fireId: chosen.area.id, id: null })}>
+                <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z" fill="none" stroke="currentColor" strokeWidth="2.200" strokeLinejoin="round" /><path d="M12 8.500v5M9.500 11h5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+              </button>
               {(chosen.burning?.length ?? 0) > 0 && (
                 <button type="button" className={`c3-act burn-count${panel === 'burning' ? ' on' : ''}`} aria-expanded={panel === 'burning'} aria-label={`${chosen.burning!.length} tasks burning`} onClick={() => togglePanel('burning')}>
                   {chosen.burning!.length}
@@ -952,6 +979,12 @@ export default function Campfire3DPreview() {
           onClose={() => setRankOpen(false)}
         />
       )}
+      {thoughtEdit && (() => {
+        const f = fires.find((x) => x.area.id === thoughtEdit.fireId);
+        const t = thoughtEdit.id ? f?.thoughts?.find((x) => x.id === thoughtEdit.id) : undefined;
+        if (!f || (thoughtEdit.id && !t)) return null;
+        return <ThoughtEditor key={thoughtEdit.id ?? 'new'} fireName={f.area.name} initial={t?.text} onSave={(text) => saveThought(f.area.id, thoughtEdit.id, text)} onDelete={t ? () => deleteThought(f.area.id, t.id) : undefined} onClose={() => setThoughtEdit(null)} />;
+      })()}
       {journalOpen && (
         <JournalScreen
           now={clock.getTime()} journal={journal}
