@@ -8,32 +8,38 @@ export function WoodPic({ kind, icons }: { kind: StickKind; icons: Partial<Recor
   return icons[kind] ? <img className="wood-pic" src={icons[kind]} alt="" draggable={false} /> : <i className="wood-pic wood-pic-fallback" />;
 }
 
-export function BurningPanel({ icons, fireName, tasks, now, onDone, onReorder, onClose }: { icons: Partial<Record<StickKind, string>>; fireName: string; tasks: Burning[]; now: number; onDone: (id: string) => void; onReorder: (ids: string[]) => void; onClose: () => void }) {
+export function BurningPanel({ icons, fireName, tasks, now, onDone, onReorder, onEdit, onClose }: { icons: Partial<Record<StickKind, string>>; fireName: string; tasks: Burning[]; now: number; onDone: (id: string) => void; onReorder: (ids: string[]) => void; onEdit: (id: string, note: string) => void; onClose: () => void }) {
   const [order, setOrder] = useState<string[] | null>(null); // the order while a row is being dragged
   const [dragId, setDragId] = useState<string | null>(null);
   const list = useRef<HTMLUListElement>(null);
+  const [editing, setEditing] = useState<string | null>(null);
   const ids = order ?? tasks.map((t) => t.id);
   const byId = new Map(tasks.map((t) => [t.id, t]));
   const shownTasks = ids.map((id) => byId.get(id)).filter((t): t is Burning => !!t);
 
-  // drag a row by its grip to the top or the bottom: the others make room as you pass them
+  // drag a row by its grip to the top or the bottom: the others make room as you pass them.
+  // The listeners live on the window, because React moves the row's element while it is dragged.
+  const latest = useRef<string[]>([]);
   const startDrag = (e: React.PointerEvent, id: string) => {
     e.preventDefault();
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    setDragId(id); setOrder(tasks.map((t) => t.id));
-  };
-  const moveDrag = (e: React.PointerEvent) => {
-    if (!dragId || !list.current) return;
-    const rows = [...list.current.querySelectorAll<HTMLElement>('[data-id]')].filter((r) => r.dataset.id !== dragId);
-    let at = rows.findIndex((r) => { const b = r.getBoundingClientRect(); return e.clientY < b.top + b.height / 2; });
-    if (at < 0) at = rows.length;
-    const rest = rows.map((r) => r.dataset.id!);
-    rest.splice(at, 0, dragId);
-    setOrder((cur) => (cur && cur.join() === rest.join() ? cur : rest));
-  };
-  const endDrag = () => {
-    if (order && order.join() !== tasks.map((t) => t.id).join()) onReorder(order);
-    setDragId(null); setOrder(null);
+    const base = tasks.map((t) => t.id);
+    latest.current = base;
+    setDragId(id); setOrder(base);
+    const move = (ev: PointerEvent) => {
+      if (!list.current) return;
+      const rows = [...list.current.querySelectorAll<HTMLElement>('[data-id]')].filter((r) => r.dataset.id !== id);
+      let at = rows.findIndex((r) => { const bb = r.getBoundingClientRect(); return ev.clientY < bb.top + bb.height / 2; });
+      if (at < 0) at = rows.length;
+      const rest = rows.map((r) => r.dataset.id!);
+      rest.splice(at, 0, id);
+      if (rest.join() !== latest.current.join()) { latest.current = rest; setOrder(rest); }
+    };
+    const end = () => {
+      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end);
+      if (latest.current.join() !== base.join()) onReorder(latest.current);
+      setDragId(null); setOrder(null);
+    };
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
   };
 
   return (
@@ -49,15 +55,22 @@ export function BurningPanel({ icons, fireName, tasks, now, onDone, onReorder, o
                 <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.500 4.500 4.500L19 7" stroke="currentColor" strokeWidth="3.600" strokeLinecap="round" strokeLinejoin="round" fill="none" /></svg>
               </button>
               <WoodPic kind={t.kind} icons={icons} />
-              <span className="bn-text"><b>{t.note || 'No description'}</b><small>{STICKS[t.kind].name} · in the fire for {sinceText(t.at, now)} · done adds +{STICKS[t.kind].gain}%</small></span>
-              <span className="bn-grip" role="button" aria-label={`Drag to move: ${t.note || STICKS[t.kind].name}`} onPointerDown={(e) => startDrag(e, t.id)} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}>
+              <span className="bn-text">
+                {editing === t.id ? (
+                  <input className="bn-edit" autoFocus defaultValue={t.note} maxLength={120} aria-label="Edit the task"
+                    onBlur={(e) => { const v = e.currentTarget.value.trim(); if (v && v !== t.note) onEdit(t.id, v); setEditing(null); }}
+                    onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.currentTarget.value = t.note; e.currentTarget.blur(); } }} />
+                ) : (
+                  <b role="button" tabIndex={0} className="bn-title" title="Tap to edit" onClick={() => setEditing(t.id)} onKeyDown={(e) => { if (e.key === 'Enter') setEditing(t.id); }}>{t.note || 'No description'}</b>
+                )}<small>{STICKS[t.kind].name} · in the fire for {sinceText(t.at, now)} · done adds +{STICKS[t.kind].gain}%</small></span>
+              <span className="bn-grip" role="button" aria-label={`Drag to move: ${t.note || STICKS[t.kind].name}`} onPointerDown={(e) => startDrag(e, t.id)}>
                 <svg width="14" height="20" viewBox="0 0 14 20" aria-hidden="true">{[3, 10, 17].map((y) => [3, 11].map((x) => <circle key={`${x}${y}`} cx={x} cy={y} r="1.600" fill="currentColor" />))}</svg>
               </span>
             </li>
           ))}
         </ul>
       )}
-      {tasks.length > 0 && <span className="camp-size-note">Tick the box when it is done: the log burns up and the fire gets its heat and XP. Drag the dots to reorder.</span>}
+      {tasks.length > 0 && <span className="camp-size-note">Tick the box when it is done: the log burns up and the fire gets its heat and XP. Tap the text to edit it, drag the dots to reorder.</span>}
     </section>
   );
 }
