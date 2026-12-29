@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FeedSheet } from './components/ui/FeedSheet';
 import { play, playHeat, unlockAudio } from './sound';
+import { resumeAmbience, setAmbience, setMix } from './ambience';
+import { conditionsAt, skyAt, skyGradient, windAmount, type WeatherSetting } from './campfire3d/atmosphere';
 import { HeatIcon } from './components/ui/HeatIcon';
 import { Segmented } from './components/ui/Tabs';
 import { SANDBOX, fromClassic, loadSaved, parseSaved, resetSandbox, save, toJson, type Fire } from './campfire3d/saved';
@@ -80,6 +82,9 @@ interface Pending { fireId: string; kind: StickKind; stickId: number | null }
 type Panel = null | 'customise' | 'menu' | 'cool';
 type Tab = 'size' | 'colour' | 'style' | 'creature' | 'level';
 
+// fixed stars, so the sky does not change between visits
+const STARS = Array.from({ length: 70 }, (_, i) => { const r = (n: number) => { const x = Math.sin(i * 12.9898 + n * 78.233) * 43758.5453; return x - Math.floor(x); }; return { x: r(1) * 100, y: r(2) * 70, r: 1 + Math.round(r(3) * 1.6), d: r(4) * 4 }; });
+
 export default function Campfire3DPreview() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const worldRef = useRef<CampfireWorld | null>(null);
@@ -121,6 +126,23 @@ export default function Campfire3DPreview() {
   // the little help bubble over the heat and XP bars
   const [tip, setTip] = useState<'heat' | 'xp' | null>(null);
   useEffect(() => { if (!tip) return; const t = window.setTimeout(() => setTip(null), 6000); return () => window.clearTimeout(t); }, [tip]);
+  // Atmosphere: sky by the real time, weather, nature sounds and a companion that walks between the fires. Kept on this device.
+  type Atmo = { sky: boolean; weather: WeatherSetting; sounds: boolean; pet: CreatureId | 'none' };
+  const [atmo, setAtmo] = useState<Atmo>(() => {
+    const d: Atmo = { sky: true, weather: 'auto', sounds: true, pet: 'fox' };
+    try { return { ...d, ...(JSON.parse(window.localStorage.getItem('ember:atmo') ?? '{}') as Partial<Atmo>) }; } catch { return d; }
+  });
+  const patchAtmo = (p: Partial<Atmo>) => setAtmo((a) => { const n = { ...a, ...p }; try { window.localStorage.setItem('ember:atmo', JSON.stringify(n)); } catch { /* it just will not be remembered */ } return n; });
+  // the clock moves once a minute, and again when you come back to the page
+  const [clock, setClock] = useState(() => new Date());
+  useEffect(() => {
+    const tick = () => setClock(new Date());
+    const id = window.setInterval(tick, 60_000);
+    document.addEventListener('visibilitychange', tick);
+    return () => { window.clearInterval(id); document.removeEventListener('visibilitychange', tick); };
+  }, []);
+  const sky = useMemo(() => (atmo.sky ? skyAt(clock) : { night: 0, glow: 0, phase: 'day' as const, sunrise: 6, sunset: 20 }), [atmo.sky, clock]);
+  const cond = useMemo(() => conditionsAt(clock, atmo.weather), [clock, atmo.weather]);
   // Battery saver: lower resolution and slower drawing. You can switch it yourself; otherwise it turns on when the battery is low.
   const [saverPref, setSaverPref] = useState<'on' | 'off' | null>(() => { try { const v = window.localStorage.getItem('ember:saver'); return v === 'on' || v === 'off' ? v : null; } catch { return null; } });
   const [batteryLow, setBatteryLow] = useState(false);
@@ -254,7 +276,7 @@ export default function Campfire3DPreview() {
   // every creature is open: "auto" gives each fire its own
   const resolveCreature = (c: Fire['creature'], id: string): CreatureId | 'none' => (c === 'none' ? 'none' : c !== 'auto' ? c : autoCreature(id));
   useEffect(() => {
-    worldRef.current?.setFires(shown.map((f) => ({ id: f.area.id, level: f.level, progress: f.progress, size: f.size, color: f.color, style: f.style, creature: resolveCreature(f.creature, f.area.id), pos: f.pos, tier: f.tier, ruin: f.ruin, smoke: f.smoke, frozen: f.frozen })));
+    worldRef.current?.setFires(shown.map((f) => ({ id: f.area.id, level: f.level, progress: f.progress, size: f.size, color: f.color, style: f.style, creature: resolveCreature(f.creature, f.area.id), pos: f.pos, tier: f.tier, ruin: f.ruin, smoke: f.smoke, frozen: f.frozen, heat: f.pct })));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown]);
   useEffect(() => { if (focusId) { worldRef.current?.focusFire(focusId); setFocusId(null); } }, [focusId, shown]);
@@ -262,6 +284,26 @@ export default function Campfire3DPreview() {
   useEffect(() => { worldRef.current?.setGems(ground); }, [ground]);
   useEffect(() => { worldRef.current?.setSelected(sel); }, [sel]);
   useEffect(() => { worldRef.current?.setCreaturesAlways(creaturesAll); }, [creaturesAll]);
+  useEffect(() => { worldRef.current?.setSky(sky.night, sky.glow); }, [sky.night, sky.glow, stored]);
+  useEffect(() => { worldRef.current?.setWeather(cond); }, [cond, stored]);
+  useEffect(() => { worldRef.current?.setCompanion(atmo.pet === 'none' ? null : atmo.pet); }, [atmo.pet, stored]);
+  // nature sounds follow the scene: hot fires crackle louder, wind and rain follow the weather
+  const natureHeat = useMemo(() => {
+    const part = (pct: number) => Math.min(1, Math.max(0, pct) / 100);
+    const chosenPct = shown.find((f) => f.area.id === sel)?.pct ?? 0;
+    const others = shown.reduce((n, f) => n + (f.area.id === sel ? 0 : part(f.pct)), 0);
+    return Math.min(1, 0.45 * part(chosenPct) + 0.2 * others);
+  }, [shown, sel]);
+  useEffect(() => {
+    const wind = windAmount(cond);
+    setMix({ heat: natureHeat, night: sky.night, wind, rain: cond.weather === 'rain' ? cond.intensity : 0, crickets: cond.season !== 'winter' && cond.weather === 'clear', birds: cond.season !== 'winter' || sky.night < 0.2 });
+  }, [natureHeat, sky.night, cond]);
+  useEffect(() => { setAmbience(atmo.sounds); return () => setAmbience(false); }, [atmo.sounds]);
+  useEffect(() => {
+    const again = () => resumeAmbience();
+    window.addEventListener('pointerdown', again);
+    return () => window.removeEventListener('pointerdown', again);
+  }, []);
 
   const cancelPending = () => {
     if (pending?.stickId) worldRef.current?.returnStick(pending.stickId);
@@ -291,6 +333,7 @@ export default function Campfire3DPreview() {
     const to = levelOf(Math.min(MAX_HEAT, fire.pct + STICKS[pending.kind].gain));
     play('woodBurn'); window.setTimeout(() => playHeat(to), 450);
     if (pending.stickId) worldRef.current?.consumeStick(pending.stickId); else worldRef.current?.flare(fire.area.id);
+    worldRef.current?.cheerCompanion(fire.area.id);
     const gain = STICKS[pending.kind].gain;
     // XP: what the wood is worth, doubled when the fire is Warm and tripled when it is Hot. Nothing is wasted.
     const mult = xpMultiplier(fire.level);
@@ -482,7 +525,13 @@ export default function Campfire3DPreview() {
   const togglePanel = (p: Exclude<Panel, null>) => { setToolsOpen(false); setPanel((cur) => (cur === p ? null : p)); };
 
   return (
-    <div className="c3-app" ref={stageRef}>
+    <div className="c3-app" ref={stageRef} style={atmo.sky ? { background: skyGradient(sky, cond.weather === 'rain' || cond.weather === 'snow' ? cond.intensity : 0) } : undefined}>
+      {atmo.sky && sky.night > 0.05 && (
+        <div className="c3-night" aria-hidden="true" style={{ opacity: Math.min(1, sky.night * 1.15) * (cond.weather === 'rain' ? 0.35 : 1) }}>
+          {STARS.map((s, i) => <i key={i} style={{ left: `${s.x}%`, top: `${s.y}%`, width: s.r, height: s.r, animationDelay: `${s.d}s` }} />)}
+          <b className="c3-moon" />
+        </div>
+      )}
       {failed ? (
         <div className="c3-fail"><b>3D isn't available on this device</b><span>Open the flat version instead: add ?campfire to the address.</span></div>
       ) : (
@@ -667,6 +716,24 @@ export default function Campfire3DPreview() {
               {fires.length === 0 && <button type="button" className="c3-pill" onClick={loadSample}>Load example fires</button>}
               <button type="button" className="c3-pill danger" disabled={fires.length === 0 && events.length === 0} onClick={() => setConfirmReset(true)}>Erase everything</button>
             </div>
+            <div className="c3-switches" aria-label="Sky and sounds">
+              <button type="button" role="switch" aria-checked={atmo.sky} className={`c3-pill${atmo.sky ? ' on' : ''}`} onClick={() => patchAtmo({ sky: !atmo.sky })}>Day and night</button>
+              <button type="button" role="switch" aria-checked={atmo.sounds} className={`c3-pill${atmo.sounds ? ' on' : ''}`} onClick={() => { unlockAudio(); patchAtmo({ sounds: !atmo.sounds }); }}>Nature sounds</button>
+            </div>
+            <div className="c3-switches" role="radiogroup" aria-label="Weather">
+              <span className="c3-lab-inline">Weather</span>
+              {(['auto', 'clear', 'rain', 'snow', 'wind'] as const).map((w) => (
+                <button key={w} type="button" role="radio" aria-checked={atmo.weather === w} className={`c3-pill${atmo.weather === w ? ' on' : ''}`} onClick={() => patchAtmo({ weather: w })}>{w === 'auto' ? 'Real' : w[0].toUpperCase() + w.slice(1)}</button>
+              ))}
+            </div>
+            <div className="c3-switches">
+              <label className="c3-lab-inline" htmlFor="c3-pet">Companion</label>
+              <select id="c3-pet" className="c3-select" value={atmo.pet} onChange={(e) => patchAtmo({ pet: e.target.value as Atmo['pet'] })}>
+                <option value="none">None</option>
+                {CREATURE_IDS.map((c) => <option key={c} value={c}>{CREATURE_NAMES[c]}</option>)}
+              </select>
+            </div>
+            <span className="camp-size-note">Now: {sky.phase === 'night' ? 'night' : sky.phase === 'dawn' ? 'sunrise' : sky.phase === 'dusk' ? 'sunset' : 'daytime'}, {cond.season}{cond.weather === 'clear' ? ', clear sky' : `, ${cond.weather}`}. The companion runs to a fire you feed and keeps the cold ones company.</span>
             <div className="c3-switches" role="radiogroup" aria-label="Creatures of gloom">
               <span className="c3-lab-inline">Gloom creatures wreck a cold fire after</span>
               {[0, ...RUIN_CHOICES].map((h) => (

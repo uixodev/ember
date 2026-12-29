@@ -10,6 +10,8 @@ import { buildCreature, buildPest, pestFor, autoCreature, CREATURE_IDS, type Cre
 import { flameGeometry, type FlameShape } from './flame';
 import { PALETTES, type PaletteId } from './palettes';
 import { Particles } from './particles';
+import { Atmosphere3D, type AtmoInput } from './atmosphere3d';
+import type { CompanionFire } from './companion';
 import { buildStick, makeWoodMaterials, STICKS, type StickKind, type StickObj, type WoodMaterials } from './sticks';
 import * as TX from './textures';
 
@@ -31,6 +33,8 @@ export interface FireSpec {
   creature: CreatureId | 'auto' | 'none';
   /** Where the fire sits on the ground. Left out, it takes the next free spot in the grid. */
   pos?: { x: number; z: number };
+  /** Heat right now in percent (can pass 100). Used for the weather and the companion. */
+  heat?: number;
   /** Mastery design, 1 to 7. */
   tier?: Tier;
   /** 0 all is well; above 0 a creature of gloom has found the fire; 1 it is wrecked. */
@@ -152,6 +156,11 @@ export class CampfireWorld {
   private readonly ashGeo = new THREE.SphereGeometry(0.8, 16, 8);
   private readonly ground: THREE.Mesh;
   private readonly light = new THREE.PointLight(0xff9a2e, 0, 9, 1.2);
+  private readonly hemi = new THREE.HemisphereLight(0xcfc9ff, 0x2c2266, 1.05);
+  private readonly sunLight = new THREE.DirectionalLight(0xdad5ff, 0.7);
+  private readonly atmo: Atmosphere3D;
+  /** 0 day, 1 night: the fires shine brighter in the dark. */
+  private night = 0;
   private readonly sparks: Particles;
   private readonly burst: Particles;
   private readonly flies: Particles;
@@ -218,10 +227,10 @@ export class CampfireWorld {
     this.charMats = [0x35305f, 0x2b2752, 0x403a70].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 1, flatShading: true }));
     this.disposables.push(...this.stoneMats, ...this.frostMats, ...this.charMats, this.flameMat, this.holoMat, this.coalGeo, this.stoneGeo, this.discGeo, this.ringGeo, this.hitGeo, this.ashGeo);
 
-    this.scene.add(new THREE.HemisphereLight(0xcfc9ff, 0x2c2266, 1.05));
-    const sun = new THREE.DirectionalLight(0xdad5ff, 0.7);
-    sun.position.set(-4, 8, 6);
-    this.scene.add(sun, this.light);
+    this.sunLight.position.set(-4, 8, 6);
+    this.scene.add(this.hemi, this.sunLight, this.light);
+    this.atmo = new Atmosphere3D(this.scene, dot, flake);
+    this.atmo.setStill(this.opts.reducedMotion);
 
     this.ground = new THREE.Mesh(new THREE.CircleGeometry(1, 56), new THREE.MeshBasicMaterial({ map: ground, transparent: true, depthWrite: false }));
     this.ground.rotation.x = -Math.PI / 2;
@@ -651,6 +660,26 @@ export class CampfireWorld {
     f.flare = 1;
     this.celebration.play(f.pos.x, f.pos.z, f.scale, colors, big, this.opts.reducedMotion);
   }
+
+  /** Light and shadow for the time of day: `night` 0 to 1, `glow` 0 to 1 around sunrise and sunset. */
+  setSky(night: number, glow: number): void {
+    this.night = night;
+    const mix = (a: number, b: number, t: number) => new THREE.Color(a).lerp(new THREE.Color(b), t);
+    this.hemi.intensity = 1.05 - 0.5 * night;
+    this.hemi.color.copy(mix(0xcfc9ff, 0x7f8cff, night)).lerp(new THREE.Color(0xffc9a0), glow * 0.45);
+    this.hemi.groundColor.copy(mix(0x2c2266, 0x120f44, night));
+    this.sunLight.intensity = 0.7 - 0.4 * night + glow * 0.25;
+    this.sunLight.color.copy(mix(0xdad5ff, 0x8fa0ff, night)).lerp(new THREE.Color(0xffa866), glow * 0.7);
+    (this.ground.material as THREE.MeshBasicMaterial).color.copy(mix(0xffffff, 0x8f92d8, night));
+    this.boost(1200);
+  }
+
+  /** Rain, snow, falling leaves and wind. */
+  setWeather(w: AtmoInput): void { this.atmo.set(w); this.boost(1500); }
+  /** The creature that walks between the fires, or null for none. */
+  setCompanion(kind: CreatureId | null): void { this.atmo.setCompanion(kind); this.boost(1500); }
+  /** The companion runs to a fire you just fed. */
+  cheerCompanion(fireId: string): void { this.atmo.cheer(fireId); this.boost(3000); }
 
   flare(fireId: string): void {
     this.boost(3500);
@@ -1103,6 +1132,7 @@ export class CampfireWorld {
     this.applyOffset(true);
     const pxH = this.height * this.renderer.getPixelRatio();
     for (const p of [this.sparks, this.burst, this.flies, this.snow, this.smoke, this.celebration.stars]) p.setScale(pxH, this.camera.fov);
+    this.atmo.setPointScale(pxH, this.camera.fov);
   }
 
   private loop = (): void => {
@@ -1154,7 +1184,9 @@ export class CampfireWorld {
       this.updateFreeze(f, dt);
       const lvl = f.spec.level;
       const sparkCols = PALETTES[f.spec.color].sparks.map((c) => new THREE.Color(c));
-      const target = FLAME_LEVEL[lvl] * (0.82 + 0.18 * f.spec.progress);
+      // rain hisses on a weak fire: it burns a little smaller until the sky clears
+      const wet = f.spec.heat !== undefined && f.spec.heat < 50 ? this.atmo.rain * 0.2 : 0;
+      const target = FLAME_LEVEL[lvl] * (0.82 + 0.18 * f.spec.progress) * (1 - wet);
       f.shownF = damp(f.shownF, target, 2.4, dt);
       f.shownCoal = damp(f.shownCoal, COAL_GLOW[lvl], 2.4, dt);
       f.shownCold = damp(f.shownCold, lvl === 0 || f.spec.frozen ? 1 : 0, 2.2, dt);
@@ -1164,7 +1196,7 @@ export class CampfireWorld {
       const over = this.hover === f.id;
       f.excite = damp(f.excite, over ? 1 : 0, 8, dt);
       const F = f.shownF;
-      const boost = 1 + f.flare * 0.4 + f.excite * 0.14;
+      const boost = 1 + f.flare * 0.4 + f.excite * 0.14 + this.night * 0.06 * F;
       if (F > 0.3) anyWarm = true;
 
       const style = f.spec.style;
@@ -1200,6 +1232,7 @@ export class CampfireWorld {
           }
         }
       }
+      if (!calm && this.atmo.wind > 0.02) { const lean = this.atmo.lean(t + f.index * 0.7); for (const tg of f.tongues) if (tg.mesh.visible) tg.mesh.rotation.z += lean * (style === 'crystal' ? 0.2 : 1); }
       this.updateCreature(f, dt, t);
       this.updateRuin(f, dt, t);
       f.coals.forEach((c, i) => {
@@ -1208,8 +1241,8 @@ export class CampfireWorld {
         m.emissiveIntensity = f.shownCoal * (0.6 + 0.6 * pulse) * (1 + f.flare * 0.8);
         if (f.tier >= 8) m.emissive.setHSL((t * 0.07 + i / 7) % 1, 0.6, 0.62);
       });
-      (f.hotPool.material as THREE.MeshBasicMaterial).opacity = Math.min(1, F * 1.1 + (lvl === 1 ? 0.3 : 0));
-      f.hotPool.scale.setScalar(0.7 + F * 0.5 + f.flare * 0.15);
+      (f.hotPool.material as THREE.MeshBasicMaterial).opacity = Math.min(1, (F * 1.1 + (lvl === 1 ? 0.3 : 0)) * (1 + this.night * 0.4));
+      f.hotPool.scale.setScalar((0.7 + F * 0.5 + f.flare * 0.15) * (1 + this.night * 0.14 * F));
       (f.coldPool.material as THREE.MeshBasicMaterial).opacity = f.shownCold * 0.85;
       const ringMat = f.ring.material as THREE.MeshBasicMaterial;
       ringMat.opacity = over ? 0.75 + (calm ? 0 : 0.18 * Math.sin(t * 7)) : this.selected === f.id ? 0.28 : 0;
@@ -1280,6 +1313,12 @@ export class CampfireWorld {
     this.light.position.lerp(this.lightTarget, 1 - Math.exp(-dt * 6));
     const want = lit && lit.shownF > 0.05 ? (4 + lit.shownF * 16) * (calm ? 1 : 1 + 0.07 * Math.sin(t * 13)) * (1 + lit.excite * 0.4) : 0;
     this.light.intensity = damp(this.light.intensity, want, 6, dt);
+
+    this.atmo.setArea(this.center.x, this.center.z, this.extent, this.depth);
+    this.atmo.update(dt, t);
+    const pals: CompanionFire[] = [];
+    for (const f of this.fires.values()) pals.push({ id: f.id, x: f.pos.x, z: f.pos.z, heat: f.spec.heat ?? f.spec.level * 33, ruined: (f.spec.ruin ?? 0) >= 1 });
+    this.atmo.updateCompanion(dt, t, pals);
 
     this.updateSticks(dt, t);
   }
@@ -1575,6 +1614,7 @@ export class CampfireWorld {
     this.canvas.removeEventListener('pointermove', this.onMove);
     this.canvas.removeEventListener('pointercancel', this.onUp);
     this.controls.dispose();
+    this.atmo.dispose();
     for (const f of this.fires.values()) { this.dropCreature(f); this.dropPest(f); }
     for (const id of [...this.gems.keys()]) this.removeGem(id);
     this.disposables.forEach((d) => d.dispose());

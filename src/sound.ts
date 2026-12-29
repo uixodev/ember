@@ -178,3 +178,9 @@ export function soundForPress(el: Element): SoundName {
   if (el.closest('.tabbar, [role="tab"], .tab, .seg-item')) return 'tab';
   return 'tap';
 }
+
+/** For the nature sounds: the shared audio engine and its master volume, or null when sound is off or not allowed yet. */
+export function audioBus(): { c: AudioContext; out: GainNode } | null {
+  const c = ac();
+  return c && master ? { c, out: master } : null;
+}
