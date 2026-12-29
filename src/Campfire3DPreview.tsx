@@ -756,7 +756,7 @@ export default function Campfire3DPreview() {
 
         {panel !== 'customise' && !placingId && <section className="c3-dock" aria-label="Your wood">
           {(Object.keys(STICKS) as StickKind[]).map((k) => (
-            <button key={k} type="button" className={`c3-slot${held === k ? ' held' : ''}`}
+            <button key={k} type="button" title={STICKS[k].name} className={`c3-slot${held === k ? ' held' : ''}`}
               aria-label={`${STICKS[k].name}, adds ${STICKS[k].gain} percent. Drag onto a fire, or press Enter to feed the selected fire.`}
               onPointerDown={grab(k)} onPointerMove={carry} onPointerUp={release(true)} onPointerCancel={release(false)} onKeyDown={useWood(k)}>
               <span className="c3-slot-img">{icons[k] ? <img src={icons[k]} alt="" draggable={false} /> : <i className={`c3-slot-fallback ${k}`} />}</span>
