@@ -6,11 +6,13 @@ import './ui.css';
 const EXIT_MS = 180;
 
 /** White bottom sheet over a dimmed scrim. Dismissing it slides it away before `onClose` runs. */
-export function Sheet({ children, onClose, label, closable = true }: {
+export function Sheet({ children, onClose, label, closable = true, dark = false }: {
   children: ReactNode;
   onClose: () => void;
   label: string;
   closable?: boolean;
+  /** The dark glass look of the rest of the app, for lists and calendars. */
+  dark?: boolean;
 }) {
   const [closing, setClosing] = useState(false);
   const closeRef = useRef(onClose);
@@ -36,7 +38,7 @@ export function Sheet({ children, onClose, label, closable = true }: {
 
   return (
     <div className={`sheet-scrim${closing ? ' closing' : ''}`} onClick={dismiss}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()}>
+      <div className={`sheet${dark ? ' dark' : ''}`} role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()}>
         {closable && (
           <button type="button" className="sheet-close" aria-label="Close" onClick={dismiss}><IconClose size={14} /></button>
         )}

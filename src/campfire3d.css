@@ -735,3 +735,30 @@ button.c3-line { padding: 0; min-height: 28px; margin: 0; }
 .jr-note { display: grid; gap: 4px; text-align: left; border: 0; border-radius: 12px; padding: 8px 10px; background: rgba(15, 12, 60, .4); color: #fff; font: 500 14px/1.35 var(--font); cursor: pointer; }
 .jr-note small { font: 700 11px/1 var(--font); color: var(--ink-2); }
 .jr-note b { font-weight: 750; }
+
+/* the filter and the tabs keep their height: the list below scrolls instead */
+.log-tabs, .log-filter { flex: none; }
+.log-chip { min-height: 40px; }
+
+/* the sparks sheet in the dark look of the rest of the app */
+.sheet.dark { background: #2F2A8F; color: #fff; }
+.sheet.dark h2, .sheet.dark p { color: #fff; }
+.sheet.dark p { opacity: .75; }
+.sheet.dark .sheet-close::before { background: rgba(255, 255, 255, .16); }
+.sheet.dark .sheet-close { color: #fff; }
+.sheet.dark .log-group h3, .sheet.dark .log-row time, .sheet.dark .log-row .log-meta, .sheet.dark .log-actions span, .sheet.dark .cal-note, .sheet.dark .cal-week, .sheet.dark .log-edit label { color: var(--ink-2); }
+.sheet.dark .log-row { background: rgba(255, 255, 255, .09); color: #fff; }
+.sheet.dark .log-row .log-note, .sheet.dark .cal-head b { color: #fff; }
+.sheet.dark .log-btn { background: rgba(255, 255, 255, .14); color: #fff; }
+.sheet.dark .log-btn.primary { background: #fff; color: #2F2A8F; }
+.sheet.dark .log-btn.danger { background: transparent; color: #FF9C9C; outline-color: #FF9C9C; }
+.sheet.dark .log-edit input { background: rgba(15, 12, 60, .55); color: #fff; border-color: rgba(255, 255, 255, .25); }
+.sheet.dark .log-chip { background: rgba(255, 255, 255, .12); color: #fff; }
+.sheet.dark .log-chip.on { background: #fff; color: #2F2A8F; }
+.sheet.dark .cal-nav { background: rgba(255, 255, 255, .12); color: #fff; }
+.sheet.dark .cal-day { background: rgba(255, 255, 255, .07); color: #fff; }
+.sheet.dark .cal-day.has { background: rgba(255, 255, 255, .17); }
+.sheet.dark .cal-day.today { border-color: #fff; }
+.sheet.dark .cal-day.on { background: #fff; color: #2F2A8F; }
+.sheet.dark .cal-day em { color: #fff; opacity: .8; }
+.sheet.dark .cal-day.on em { color: #2F2A8F; }

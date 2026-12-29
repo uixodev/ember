@@ -54,7 +54,7 @@ export function SparkLog({ events, now, onEdit, onDelete, onClose }: {
   };
 
   return (
-    <Sheet label="Sparks" onClose={onClose}>
+    <Sheet label="Sparks" dark onClose={onClose}>
       <h2>Your sparks</h2>
       <p>{events.length === 0 ? 'Nothing logged yet. Drop some wood on a fire.' : run > 1 ? `${events.length} in all · ${run} days in a row` : `${events.length} in all`}</p>
       <div className="log-tabs"><Segmented value={view} onChange={(v) => { setView(v); setPicked(null); }} options={[{ value: 'list', label: 'List' }, { value: 'calendar', label: 'Calendar' }]} /></div>
