@@ -13,7 +13,7 @@ import { TIERS, WOOD_XP, levelOfXp, progressInLevel, tierOfLevel, xpMultiplier, 
 import { CollectionScreen } from './campfire3d/CollectionScreen';
 import { RankingScreen } from './campfire3d/RankingScreen';
 import { addBurning, finishBurning } from './campfire3d/burning';
-import { BurningPanel } from './campfire3d/BurningPanel';
+import { BurningPanel, WoodPic } from './campfire3d/BurningPanel';
 import { Gem } from './campfire3d/Gem';
 import { RARITIES, addGem, emptyCollection, recordFeed, rollGem, type Collection, type GemDrop } from './campfire3d/collection';
 import { DEFAULT_RUIN_HOURS, HOUR, RUIN_CHOICES, coldForMs, deadForMs, drainPerHour, msUntilNoXp, ruinProgress, xpAfterCold } from './campfire3d/neglect';
@@ -636,7 +636,7 @@ export default function Campfire3DPreview() {
       {!placingId && !drag && shown.map((f) => { const n = f.burning?.length ?? 0; if (n === 0) return null; return (
         <button key={f.area.id} type="button" ref={(el) => { if (el) chipEls.current.set(f.area.id, el); else chipEls.current.delete(f.area.id); }} className="c3-taskchip" style={{ opacity: 0 }}
           aria-label={`${f.area.name || 'Fire'}: ${n} ${n === 1 ? 'task' : 'tasks'} burning. Open them`} onClick={() => { setSel(f.area.id); setPanel('burning'); }}>
-          <svg width="12" height="14" viewBox="0 0 24 28" aria-hidden="true"><path d="M13 1c.5 4.500 6.500 7.500 6.500 14.500a7.500 7.500 0 0 1-15 0c0-3.200 1.600-5.200 3.400-7 .2 2 1 3.200 2.200 3.800C9.600 8.300 10.800 4 13 1Z" fill="currentColor" /></svg> {n}
+          {f.burning!.slice(-6).map((t) => <WoodPic key={t.id} kind={t.kind} icons={icons} />)}
         </button>); })}
       <div className="c3-bottom" ref={bottomRef}>
         {panel === 'customise' && chosen && (
@@ -727,7 +727,7 @@ export default function Campfire3DPreview() {
         )}
 
         {panel === 'burning' && chosen && (
-          <BurningPanel fireName={chosen.area.name} tasks={chosen.burning ?? []} now={clock.getTime()} onClose={() => setPanel(null)} onDone={(id) => finishTask(chosen.area.id, id)} />
+          <BurningPanel icons={icons} fireName={chosen.area.name} tasks={chosen.burning ?? []} now={clock.getTime()} onClose={() => setPanel(null)} onDone={(id) => finishTask(chosen.area.id, id)} />
         )}
 
         {panel === 'cool' && chosen && (
@@ -870,7 +870,7 @@ export default function Campfire3DPreview() {
                 : <button type="button" className={`c3-act${panel === 'cool' ? ' on' : ''}`} aria-expanded={panel === 'cool'} onClick={() => togglePanel('cool')}>Cool</button>}
               {(chosen.burning?.length ?? 0) > 0 && (
                 <button type="button" className={`c3-act${panel === 'burning' ? ' on' : ''}`} aria-expanded={panel === 'burning'} aria-label={`${chosen.burning!.length} tasks burning`} onClick={() => togglePanel('burning')}>
-                  <svg width="11" height="13" viewBox="0 0 24 28" aria-hidden="true"><path d="M13 1c.5 4.500 6.500 7.500 6.500 14.500a7.500 7.500 0 0 1-15 0c0-3.200 1.600-5.200 3.400-7 .2 2 1 3.200 2.200 3.800C9.600 8.300 10.800 4 13 1Z" fill="currentColor" /></svg> {chosen.burning!.length}
+                  {chosen.burning!.slice(-3).map((t) => <WoodPic key={t.id} kind={t.kind} icons={icons} />)}
                 </button>
               )}
               <button type="button" className="c3-act" onClick={() => togglePanel('customise')}>Customise</button>
