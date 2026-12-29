@@ -38,14 +38,13 @@ describe('thoughts', () => {
     expect(thoughtsFrom(JSON.parse(JSON.stringify(l)))).toEqual(l);
     expect(thoughtsFrom([{ id: 'a', text: 'x', dx: 99999, dy: 1, look: 'neon' }])).toEqual([{ id: 'a', text: 'x', at: 0 }]);
   });
-  it('always shows pinned thoughts; the newest unpinned one is a peek you can turn off', () => {
+  it('draws only the pinned thoughts as bubbles', () => {
     let l: Thought[] | undefined = addThought(undefined, 'p', 'pinned', 1);
     l = patchThought(l, 'p', { pinned: true });
     l = addThought(l, 'n1', 'old', 2); l = addThought(l, 'n2', 'new', 3);
-    expect(bubblesOf(l, true).map((b) => [b.thought.id, b.peek])).toEqual([['p', false], ['n2', true]]);
-    expect(bubblesOf(l, false).map((b) => b.thought.id)).toEqual(['p']);
+    expect(bubblesOf(l).map((b) => b.thought.id)).toEqual(['p']);
     l = patchThought(l, 'n2', { pinned: true });
-    expect(bubblesOf(l, true).map((b) => b.thought.id)).toEqual(['p', 'n2']);
-    expect(bubblesOf(undefined, true)).toEqual([]);
+    expect(bubblesOf(l).map((b) => b.thought.id)).toEqual(['p', 'n2']);
+    expect(bubblesOf(undefined)).toEqual([]);
   });
 });

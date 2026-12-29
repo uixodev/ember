@@ -73,14 +73,7 @@ export function patchThought(list: Thought[] | undefined, id: string, patch: Tho
   return next.length ? next : undefined;
 }
 
-/**
- * The bubbles to draw beside a fire: every pinned thought (they stay no matter what), and, if you want it,
- * the newest thought that is not pinned, as a small peek. Pinned ones keep the order they were written in.
- */
-export function bubblesOf(list: Thought[] | undefined, peek: boolean): { thought: Thought; peek: boolean }[] {
-  const all = list ?? [];
-  const pinned = all.filter((t) => t.pinned).slice(-MAX_PINNED_SHOWN).map((thought) => ({ thought, peek: false }));
-  const newest = all.length ? all[all.length - 1] : undefined;
-  if (peek && newest && !newest.pinned) pinned.push({ thought: newest, peek: true });
-  return pinned;
+/** The bubbles to draw around a fire: its pinned thoughts, in the order they were written. The others stay in the list. */
+export function bubblesOf(list: Thought[] | undefined): { thought: Thought; peek: boolean }[] {
+  return (list ?? []).filter((t) => t.pinned).slice(-MAX_PINNED_SHOWN).map((thought) => ({ thought, peek: false }));
 }

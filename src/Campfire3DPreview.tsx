@@ -229,9 +229,6 @@ export default function Campfire3DPreview() {
   const burningCountRef = useRef<(id: string) => number>(() => 0);
   const chipEls = useRef(new Map<string, HTMLElement>());
   const bubbleEls = useRef(new Map<string, HTMLElement>());
-  // show the newest thought as a small bubble beside each fire (pinned ones always show)
-  const [peek, setPeek] = useState(() => { try { return window.localStorage.getItem('ember:peek') !== '0'; } catch { return true; } });
-  const choosePeek = (on: boolean) => { setPeek(on); try { window.localStorage.setItem('ember:peek', on ? '1' : '0'); } catch { /* not remembered */ } };
   const onFrame = useCallback((labels: LabelPos[]) => {
     // the task chips stay over their fires
     for (const l of labels) {
@@ -743,7 +740,7 @@ export default function Campfire3DPreview() {
           aria-label={`${f.area.name || 'Fire'}: ${n} ${n === 1 ? 'task' : 'tasks'} burning. Open them`} onClick={() => { setSel(f.area.id); setPanel('burning'); }}>
           {f.burning!.slice(-6).map((t) => <WoodPic key={t.id} kind={t.kind} icons={icons} />)}
         </button>); })}
-      {!placingId && !drag && shown.flatMap((f) => { const bl = f.area.id === revealed ? bubblesOf(f.thoughts, peek) : []; return bl.map(({ thought: t, peek: isPeek }, slot) => {
+      {!placingId && !drag && shown.flatMap((f) => { const bl = f.area.id === revealed ? bubblesOf(f.thoughts) : []; return bl.map(({ thought: t, peek: isPeek }, slot) => {
         const total = f.thoughts?.length ?? 0;
         return (
           <button key={`${f.area.id}${t.id}`} type="button" ref={(el) => { const k = `${f.area.id}|${t.id}`; if (el) bubbleEls.current.set(k, el); else bubbleEls.current.delete(k); }}
@@ -988,8 +985,9 @@ export default function Campfire3DPreview() {
               {chosen.frozen
                 ? <button type="button" className="c3-act ice" onClick={() => setFrozen([chosen.area.id], false)}>Unfreeze</button>
                 : <button type="button" className={`c3-act${panel === 'cool' ? ' on' : ''}`} aria-expanded={panel === 'cool'} onClick={() => togglePanel('cool')}>Cool</button>}
-              <button type="button" className="c3-act c3-act-icon" aria-label="Add a thought" onClick={() => { setRevealed(chosen.area.id); setThoughtEdit({ fireId: chosen.area.id, id: null }); }}>
-                <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z" fill="none" stroke="currentColor" strokeWidth="2.200" strokeLinejoin="round" /><path d="M12 8.500v5M9.500 11h5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+              <button type="button" className="c3-act c3-act-icon" aria-label={`Thoughts${chosen.thoughts?.length ? `, ${chosen.thoughts.length}` : ''}`} onClick={() => { setRevealed(chosen.area.id); setThoughtsOf(chosen.area.id); }}>
+                <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z" fill="none" stroke="currentColor" strokeWidth="2.200" strokeLinejoin="round" /></svg>
+                {(chosen.thoughts?.length ?? 0) > 0 && <b className="c3-act-n">{chosen.thoughts!.length}</b>}
               </button>
               {(chosen.burning?.length ?? 0) > 0 && (
                 <button type="button" className={`c3-act burn-count${panel === 'burning' ? ' on' : ''}`} aria-expanded={panel === 'burning'} aria-label={`${chosen.burning!.length} tasks burning`} onClick={() => togglePanel('burning')}>
@@ -1052,7 +1050,7 @@ export default function Campfire3DPreview() {
       {thoughtsOf && !thoughtEdit && (() => {
         const f = fires.find((x) => x.area.id === thoughtsOf);
         if (!f) return null;
-        return <ThoughtsSheet fireName={f.area.name} thoughts={f.thoughts ?? []} now={clock.getTime()} peek={peek} onPeek={choosePeek} onPin={(id, pinned) => patchThoughtOf(f.area.id, id, { pinned })} onAdd={() => setThoughtEdit({ fireId: f.area.id, id: null })} onEdit={(id) => setThoughtEdit({ fireId: f.area.id, id })} onClose={() => setThoughtsOf(null)} />;
+        return <ThoughtsSheet fireName={f.area.name} thoughts={f.thoughts ?? []} now={clock.getTime()} onPin={(id, pinned) => patchThoughtOf(f.area.id, id, { pinned })} onAdd={() => setThoughtEdit({ fireId: f.area.id, id: null })} onEdit={(id) => setThoughtEdit({ fireId: f.area.id, id })} onClose={() => setThoughtsOf(null)} />;
       })()}
       {thoughtEdit && (() => {
         const f = fires.find((x) => x.area.id === thoughtEdit.fireId);

@@ -9,13 +9,10 @@ const when = (t: number, now: number): string => {
 };
 
 /** Everything you have written beside one fire, newest first. Tap a thought to change or delete it. */
-export function ThoughtsSheet({ fireName, thoughts, now, peek, onPeek, onPin, onAdd, onEdit, onClose }: {
+export function ThoughtsSheet({ fireName, thoughts, now, onPin, onAdd, onEdit, onClose }: {
   fireName: string;
   thoughts: Thought[];
   now: number;
-  /** Show the newest thought that is not pinned as a small bubble. */
-  peek: boolean;
-  onPeek: (on: boolean) => void;
   onPin: (id: string, pinned: boolean) => void;
   onAdd: () => void;
   onEdit: (id: string) => void;
@@ -46,10 +43,7 @@ export function ThoughtsSheet({ fireName, thoughts, now, peek, onPeek, onPin, on
             ))}
           </ul>
         )}
-        <button type="button" role="switch" aria-checked={peek} className={`te-switch${peek ? ' on' : ''}`} onClick={() => onPeek(!peek)}>
-          <span className="te-knob" aria-hidden="true" />
-          <span><b>Show the newest thought</b><small>{peek ? 'As a small bubble beside each fire. Pinned ones always show.' : 'Hidden. Only pinned thoughts show beside the fires.'}</small></span>
-        </button>
+        <p className="te-sub">Pinned thoughts float around the fire when you tap it. The others stay here.</p>
         <div className="te-actions"><button type="button" className="te-save" onClick={onAdd}>New thought</button></div>
       </section>
     </div>,
