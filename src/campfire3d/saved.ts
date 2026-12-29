@@ -1,4 +1,4 @@
-import { goalsFrom, type Goal } from './todo';
+import { burningFrom, type Burning } from './burning';
 import type { Area } from '../model/types';
 import { CREATURE_IDS, type CreatureId } from './creatures';
 import { MAX_HEAT, SIZE_RATE } from './cooling';
@@ -31,8 +31,8 @@ export interface Fire {
   creature: CreatureId | 'auto' | 'none';
   main?: boolean;
   pos?: { x: number; z: number };
-  /** What you are working towards in this area. Each goal has its own 3 tasks for every day. */
-  goals?: Goal[];
+  /** Tasks in progress: the wood you fed with "in progress" ticked, still burning in the fire until you tick it done. */
+  burning?: Burning[];
 }
 
 export interface Saved { fires: Fire[]; events: LogEvent[]; collection: Collection; /** Gems still lying on the ground, waiting to be picked up. */ ground: GroundGem[] }
@@ -67,7 +67,7 @@ function fireFrom(raw: unknown): Fire | null {
     percent, xp: Math.round(num(r.xp, 0, 1e12, typeof r.rank === 'number' ? xpToReach(Math.max(1, Math.min(1e5, Math.round(r.rank)))) : -1)), since: num(r.since, 0, 8.64e15, Date.now()), rate: r.customRate === true ? num(r.rate, 1, 2000, SIZE_RATE[size]) : SIZE_RATE[size], customRate: r.customRate === true ? true : undefined, frozenAt: typeof r.frozenAt === 'number' && r.frozenAt > 0 ? num(r.frozenAt, 0, 8.64e15, 0) : undefined,
     size, color, style, creature,
     main: r.main === true ? true : undefined,
-    goals: goalsFrom(r.goals, r.todo),
+    burning: burningFrom(r.burning),
     pos: p && typeof p.x === 'number' && typeof p.z === 'number' ? { x: num(p.x, -40, 40, 0), z: num(p.z, -40, 40, 0) } : undefined,
   };
 }

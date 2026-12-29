@@ -35,6 +35,8 @@ export interface FireSpec {
   pos?: { x: number; z: number };
   /** Heat right now in percent (can pass 100). Used for the weather and the companion. */
   heat?: number;
+  /** Wood that stays in the fire while its task is in progress. Only the newest few are drawn. */
+  logs?: { id: string; kind: StickKind }[];
   /** Mastery design, 1 to 7. */
   tier?: Tier;
   /** 0 all is well; above 0 a creature of gloom has found the fire; 1 it is wrecked. */
@@ -114,11 +116,14 @@ export function layoutFires(n: number): { x: number; z: number }[] {
 
 interface Tongue { mesh: THREE.Mesh; shape: FlameShape; baseW: number; baseH: number; phase: number; speed: number; need: number; x: number; z: number; orbitR: number; orbitA: number; hover: number; lean: number }
 
+interface LogObj { id: string; obj: StickObj; shown: number; leaving: boolean; phase: number }
+
 interface FireObj {
   id: string; spec: FireSpec; group: THREE.Group; scale: number; pos: THREE.Vector3;
   tongues: Tongue[]; coals: THREE.Mesh[]; stones: THREE.Mesh[]; hotPool: THREE.Mesh; coldPool: THREE.Mesh; ring: THREE.Mesh; hit: THREE.Mesh; ash: THREE.Mesh;
   shownF: number; shownCoal: number; shownCold: number; flare: number; excite: number; index: number;
   paintedLevel: Level | null; paintedColor: PaletteId | null;
+  logs: LogObj[];
   tier: Tier; decor: TierDecor | null;
   frozenT: number; frozenShown: number; frozenPainted: boolean; ice: THREE.Group | null; smokeTimer?: number; decorGrow: number; tierSeen: boolean; ruinShown: number; charred: boolean; pest: { id: PestId; obj: Creature } | null; pestShown: number;
   flames: THREE.Group; creature: { id: CreatureId; obj: Creature } | null; creatureShown: number; facing: number;
@@ -456,7 +461,7 @@ export class CampfireWorld {
     }
 
     this.scene.add(group);
-    return { id: spec.id, spec, group, scale, flames: fireGroup, creature: null, creatureShown: 0, facing: 0, pos: new THREE.Vector3(), tongues, coals, stones, hotPool, coldPool, ring, hit, ash, shownF: FLAME_LEVEL[spec.level], shownCoal: COAL_GLOW[spec.level], shownCold: spec.level === 0 ? 1 : 0, flare: 0, excite: 0, index, paintedLevel: null, paintedColor: spec.color, tier: 1, decor: null, decorGrow: 1, tierSeen: false, frozenT: 0, frozenShown: 0, frozenPainted: false, ice: null, ruinShown: 0, charred: false, pest: null, pestShown: 0 };
+    return { id: spec.id, spec, logs: [], group, scale, flames: fireGroup, creature: null, creatureShown: 0, facing: 0, pos: new THREE.Vector3(), tongues, coals, stones, hotPool, coldPool, ring, hit, ash, shownF: FLAME_LEVEL[spec.level], shownCoal: COAL_GLOW[spec.level], shownCold: spec.level === 0 ? 1 : 0, flare: 0, excite: 0, index, paintedLevel: null, paintedColor: spec.color, tier: 1, decor: null, decorGrow: 1, tierSeen: false, frozenT: 0, frozenShown: 0, frozenPainted: false, ice: null, ruinShown: 0, charred: false, pest: null, pestShown: 0 };
   }
 
   /** Create, update and arrange one campfire per area. */
@@ -464,15 +469,16 @@ export class CampfireWorld {
     this.boost(1500);
     const capped = specs.slice(0, MAX_FIRES);
     const ids = new Set(capped.map((s) => s.id));
-    for (const [id, f] of this.fires) if (!ids.has(id)) { this.dropCreature(f); this.dropPest(f); f.decor?.dispose(); this.scene.remove(f.group); this.fires.delete(id); }
+    for (const [id, f] of this.fires) if (!ids.has(id)) { this.dropCreature(f); this.dropPest(f); this.dropLogs(f); f.decor?.dispose(); this.scene.remove(f.group); this.fires.delete(id); }
     const slots = layoutFires(capped.length);
     capped.forEach((spec, i) => {
       let f = this.fires.get(spec.id);
-      if (f && (f.spec.size !== spec.size || f.spec.style !== spec.style)) { this.dropCreature(f); this.dropPest(f); f.decor?.dispose(); this.scene.remove(f.group); f = undefined; }
+      if (f && (f.spec.size !== spec.size || f.spec.style !== spec.style)) { this.dropCreature(f); this.dropPest(f); this.dropLogs(f); f.decor?.dispose(); this.scene.remove(f.group); f = undefined; }
       if (!f) { f = this.buildFire(spec, i); this.fires.set(spec.id, f); }
       f.spec = spec;
       f.index = i;
       this.applyTier(f, spec.tier ?? 1);
+      this.syncLogs(f, spec.logs ?? []);
       f.pos.set(spec.pos?.x ?? slots[i].x, 0, spec.pos?.z ?? slots[i].z);
       f.group.position.copy(f.pos);
       if (f.paintedColor !== spec.color) this.paint(f, spec.color);
@@ -662,6 +668,56 @@ export class CampfireWorld {
     f.flare = 1;
     this.celebration.play(f.pos.x, f.pos.z, f.scale, colors, big, this.opts.reducedMotion);
   }
+
+  // ---- wood that stays in the fire while its task is in progress --------------------------------
+
+  private logHash(id: string, n: number): number { let h = 17 + n * 31; for (const c of id) h = (Math.imul(h, 33) + c.charCodeAt(0)) | 0; return ((h >>> 0) % 1000) / 1000; }
+
+  private syncLogs(f: FireObj, want: { id: string; kind: StickKind }[]): void {
+    const shown = want.slice(-5);
+    const ids = new Set(shown.map((w) => w.id));
+    for (const l of f.logs) if (!ids.has(l.id)) l.leaving = true;
+    for (const w of shown) {
+      const have = f.logs.find((l) => l.id === w.id);
+      if (have) { have.leaving = false; continue; }
+      const obj = buildStick(-1, w.kind, this.wood, Math.floor(this.logHash(w.id, 1) * 1e6));
+      // charred and glowing: the wood is burning, not just lying there
+      const char = new THREE.Color(0x2a1710);
+      for (const m of obj.mats) { const sm = m as THREE.MeshStandardMaterial; if (sm.color) { sm.color.lerp(char, 0.8); sm.emissive?.setHex(0xff6a2e); sm.emissiveIntensity = 0.1; } }
+      obj.hit.visible = false;
+      obj.shadow.visible = false;
+      const a = this.logHash(w.id, 2) * Math.PI * 2, r = (0.42 + this.logHash(w.id, 3) * 0.28) * f.scale;
+      const size = ({ kindling: 0.95, branch: 0.85, split: 0.72, log: 0.62, big: 0.52 } as Record<StickKind, number>)[w.kind] * f.scale;
+      obj.group.position.set(Math.cos(a) * r, obj.rest * size + 0.16, Math.sin(a) * r);
+      obj.group.rotation.y = this.logHash(w.id, 4) * Math.PI;
+      obj.group.scale.setScalar(0.001);
+      obj.group.userData.size = size;
+      f.group.add(obj.group);
+      f.logs.push({ id: w.id, obj, shown: 0, leaving: false, phase: this.logHash(w.id, 5) * 6 });
+    }
+    this.boost(2000);
+  }
+
+  private updateLogs(f: FireObj, dt: number, t: number): void {
+    if (f.logs.length === 0) return;
+    const glow = new THREE.Color(PALETTES[f.spec.color].coal);
+    for (let i = f.logs.length - 1; i >= 0; i--) {
+      const l = f.logs[i];
+      l.shown = damp(l.shown, l.leaving ? 0 : 1, l.leaving ? 6 : 3, dt);
+      l.obj.group.scale.setScalar(Math.max(0.001, l.obj.group.userData.size * l.shown));
+      const pulse = this.opts.reducedMotion ? 0.5 : 0.5 + 0.5 * Math.sin(t * 2.6 + l.phase);
+      for (const m of l.obj.mats) { const sm = m as THREE.MeshStandardMaterial; if (sm.emissive) { sm.emissive.copy(glow); sm.emissiveIntensity = (0.08 + 0.3 * pulse) * (f.spec.frozen ? 0.2 : 1); } }
+      if (l.leaving && l.shown < 0.02) { this.disposeLog(f, l); f.logs.splice(i, 1); }
+    }
+  }
+
+  private disposeLog(f: FireObj, l: LogObj): void {
+    f.group.remove(l.obj.group);
+    l.obj.group.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry) m.geometry.dispose(); });
+    l.obj.mats.forEach((m) => m.dispose());
+  }
+
+  private dropLogs(f: FireObj): void { for (const l of f.logs) this.disposeLog(f, l); f.logs = []; }
 
   /** Light and shadow for the time of day: `night` 0 to 1, `glow` 0 to 1 around sunrise and sunset. */
   setSky(night: number, glow: number): void {
@@ -1235,6 +1291,7 @@ export class CampfireWorld {
         }
       }
       if (!calm && this.atmo.wind > 0.02) { const lean = this.atmo.lean(t + f.index * 0.7); for (const tg of f.tongues) if (tg.mesh.visible) tg.mesh.rotation.z += lean * (style === 'crystal' ? 0.2 : 1); }
+      this.updateLogs(f, dt, t);
       this.updateCreature(f, dt, t);
       this.updateRuin(f, dt, t);
       f.coals.forEach((c, i) => {
@@ -1617,7 +1674,7 @@ export class CampfireWorld {
     this.canvas.removeEventListener('pointercancel', this.onUp);
     this.controls.dispose();
     this.atmo.dispose();
-    for (const f of this.fires.values()) { this.dropCreature(f); this.dropPest(f); }
+    for (const f of this.fires.values()) { this.dropCreature(f); this.dropPest(f); this.dropLogs(f); }
     for (const id of [...this.gems.keys()]) this.removeGem(id);
     this.disposables.forEach((d) => d.dispose());
     this.textures.forEach((t) => t.dispose());

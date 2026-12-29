@@ -15,7 +15,7 @@ export type FeedKind = 'spark' | 'big';
  * the longer the fire holds. You can also pick when you plan to come back.
  * The area's spark list works as templates for the note.
  */
-export function FeedSheet({ area, hours, kind = 'spark', prefill = '', prefillMinutes, prefillEffort, footNote, simple = false, onConfirm, onClose }: {
+export function FeedSheet({ area, hours, kind = 'spark', prefill = '', prefillMinutes, prefillEffort, footNote, simple = false, track = false, onConfirm, onClose }: {
   area: Area;
   /** Your active hours, used for the "next feeding" preview. */
   hours: ActiveHours;
@@ -27,7 +27,9 @@ export function FeedSheet({ area, hours, kind = 'spark', prefill = '', prefillMi
   footNote?: ReactNode;
   /** Only ask what you did: no minutes, effort or next time, and no keyboard popping up on its own. */
   simple?: boolean;
-  onConfirm: (entry: FeedEntry & { note: string }, saveAsTemplate: boolean) => void;
+  /** Ask whether the task is still in progress (the wood stays burning in the fire) or already done. */
+  track?: boolean;
+  onConfirm: (entry: FeedEntry & { note: string; inProgress?: boolean }, saveAsTemplate: boolean) => void;
   onClose: () => void;
 }) {
   const big = kind === 'big';
@@ -36,6 +38,7 @@ export function FeedSheet({ area, hours, kind = 'spark', prefill = '', prefillMi
   const [effort, setEffort] = useState<Effort>(prefillEffort ?? 3);
   const [next, setNext] = useState<NextChoice>({ kind: 'auto' });
   const [save, setSave] = useState(false);
+  const [inProgress, setInProgress] = useState(true);
   const now = useMemo(() => Date.now(), []);
 
   const trimmed = note.trim();
@@ -46,7 +49,7 @@ export function FeedSheet({ area, hours, kind = 'spark', prefill = '', prefillMi
   const nextAt = nextAtOf(next);
   const plan = planFeed(area, { minutes: minsOk ? mins : 1, effort, nextAt }, now, hours);
   const autoPlan = planFeed(area, { minutes: minsOk ? mins : 1, effort }, now, hours);
-  const canSubmit = minsOk && (big || simple || trimmed.length > 0) && !(next.kind === 'pick');
+  const canSubmit = minsOk && (big || simple || trimmed.length > 0) && !(next.kind === 'pick') && !(track && inProgress && trimmed.length === 0);
 
   return (
     <Sheet label={big ? `Log a big session for ${area.name}` : `Feed ${area.name}`} onClose={onClose}>
@@ -56,13 +59,13 @@ export function FeedSheet({ area, hours, kind = 'spark', prefill = '', prefillMi
         className="sheet-form"
         onSubmit={(e) => {
           e.preventDefault();
-          if (canSubmit) onConfirm({ note: trimmed, minutes: mins, effort, nextAt }, save && isNew);
+          if (canSubmit) onConfirm({ note: trimmed, minutes: mins, effort, nextAt, ...(track ? { inProgress } : {}) }, save && isNew);
         }}
       >
         <div className="sheet-body">
         <textarea
           className="sheet-field feed-note" value={note} maxLength={160} autoFocus={!simple}
-          placeholder={big || simple ? 'Built the todo list (optional)' : 'Wrote a function that sorts the list'} aria-label="What did you do?"
+          placeholder={track ? 'What are you working on?' : big || simple ? 'Built the todo list (optional)' : 'Wrote a function that sorts the list'} aria-label="What did you do?"
           onChange={(e) => setNote(e.target.value)}
         />
         {!big && area.sparks.length > 0 && (
@@ -85,6 +88,16 @@ export function FeedSheet({ area, hours, kind = 'spark', prefill = '', prefillMi
             />
           </>
         )}
+        {track && (
+          <div className="feed-status" role="radiogroup" aria-label="Task status">
+            <button type="button" role="radio" aria-checked={inProgress} className={`feed-st${inProgress ? ' on' : ''}`} onClick={() => setInProgress(true)}>
+              <span className="feed-st-box" aria-hidden="true" /><span><b>In progress</b><small>The wood stays burning in the fire. Tick it done later.</small></span>
+            </button>
+            <button type="button" role="radio" aria-checked={!inProgress} className={`feed-st${!inProgress ? ' on' : ''}`} onClick={() => setInProgress(false)}>
+              <span className="feed-st-box" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7" stroke="currentColor" strokeWidth="3.600" strokeLinecap="round" strokeLinejoin="round" fill="none" /></svg></span><span><b>Done already</b><small>The wood burns up right away.</small></span>
+            </button>
+          </div>
+        )}
         {isNew && (
           <label className="feed-check">
             <input type="checkbox" checked={save} onChange={(e) => setSave(e.target.checked)} />
@@ -98,7 +111,7 @@ export function FeedSheet({ area, hours, kind = 'spark', prefill = '', prefillMi
               ? <>The fire holds for <b>{formatSpan(plan.holdMinutes)}</b>, so the next feeding is due <b>{formatWhen(plan.nextAt, now)}</b>.</>
               : 'Enter between 1 and 1440 minutes.'}
           </p>
-          <Button variant="navy" block type="submit" disabled={!canSubmit}>{big ? 'Log big session' : 'Log it'}</Button>
+          <Button variant="navy" block type="submit" disabled={!canSubmit}>{big ? 'Log big session' : track && inProgress ? 'Put it in the fire' : 'Log it'}</Button>
         </div>
       </form>
     </Sheet>

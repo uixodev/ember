@@ -12,9 +12,8 @@ import { Shield } from './campfire3d/Shield';
 import { TIERS, WOOD_XP, levelOfXp, progressInLevel, tierOfLevel, xpMultiplier, xpToReach, type Tier } from './campfire3d/mastery';
 import { CollectionScreen } from './campfire3d/CollectionScreen';
 import { RankingScreen } from './campfire3d/RankingScreen';
-import { goalProgress, patchGoal, tickReward, toggleTask, todayOf } from './campfire3d/todo';
-import { TodayCard } from './campfire3d/TodayCard';
-import { GoalsPanel } from './campfire3d/GoalsPanel';
+import { addBurning, completionXp, finishBurning } from './campfire3d/burning';
+import { BurningPanel } from './campfire3d/BurningPanel';
 import { Gem } from './campfire3d/Gem';
 import { RARITIES, addGem, emptyCollection, recordFeed, rollGem, type Collection, type GemDrop } from './campfire3d/collection';
 import { DEFAULT_RUIN_HOURS, HOUR, RUIN_CHOICES, coldForMs, deadForMs, drainPerHour, msUntilNoXp, ruinProgress, xpAfterCold } from './campfire3d/neglect';
@@ -82,12 +81,10 @@ const HOURS = DEFAULT_ACTIVE_HOURS;
 const VIEWS = [{ azimuth: 0, polar: 0.84 }, { azimuth: 0, polar: 0.3 }, { azimuth: Math.PI / 2, polar: 1.2 }];
 
 interface Pending { fireId: string; kind: StickKind; stickId: number | null }
-type Panel = null | 'customise' | 'menu' | 'cool' | 'todo';
+type Panel = null | 'customise' | 'menu' | 'cool' | 'burning';
 type Tab = 'size' | 'colour' | 'style' | 'creature' | 'level';
 
 // fixed stars, so the sky does not change between visits
-const TASK_XP = 5;
-const GOAL_XP = 20;
 const STARS = Array.from({ length: 70 }, (_, i) => { const r = (n: number) => { const x = Math.sin(i * 12.9898 + n * 78.233) * 43758.5453; return x - Math.floor(x); }; return { x: r(1) * 100, y: r(2) * 70, r: 1 + Math.round(r(3) * 1.6), d: r(4) * 4 }; });
 
 export default function Campfire3DPreview() {
@@ -216,6 +213,7 @@ export default function Campfire3DPreview() {
   }, []);
 
   // the level shield floats over the fire it belongs to
+  const burningCountRef = useRef<(id: string) => number>(() => 0);
   const chipEls = useRef(new Map<string, HTMLElement>());
   const onFrame = useCallback((labels: LabelPos[]) => {
     // the task chips stay over their fires
@@ -242,7 +240,7 @@ export default function Campfire3DPreview() {
       const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
       const world = new CampfireWorld(canvas, {
         onFrame,
-        onSelectFire: (id) => { if (id) { setSel(id); setPop({ id, key: Date.now(), up: false }); } },
+        onSelectFire: (id) => { if (id) { setSel(id); setPop({ id, key: Date.now(), up: false }); if (burningCountRef.current(id) > 0) setPanel('burning'); } },
         onDrag: (s) => setDrag(s.dragging ? s : null),
         onDrop: (fireId, kind, stickId) => {
           if (frozenRef.current.has(fireId)) { worldRef.current?.returnStick(stickId); play('error'); setToast({ key: Date.now(), text: 'This fire is frozen. Unfreeze it to feed it.' }); return; }
@@ -288,7 +286,7 @@ export default function Campfire3DPreview() {
   // every creature is open: "auto" gives each fire its own
   const resolveCreature = (c: Fire['creature'], id: string): CreatureId | 'none' => (c === 'none' ? 'none' : c !== 'auto' ? c : autoCreature(id));
   useEffect(() => {
-    worldRef.current?.setFires(shown.map((f) => ({ id: f.area.id, level: f.level, progress: f.progress, size: f.size, color: f.color, style: f.style, creature: resolveCreature(f.creature, f.area.id), pos: f.pos, tier: f.tier, ruin: f.ruin, smoke: f.smoke, frozen: f.frozen, heat: f.pct })));
+    worldRef.current?.setFires(shown.map((f) => ({ id: f.area.id, level: f.level, progress: f.progress, size: f.size, color: f.color, style: f.style, creature: resolveCreature(f.creature, f.area.id), pos: f.pos, tier: f.tier, ruin: f.ruin, smoke: f.smoke, frozen: f.frozen, heat: f.pct, logs: f.burning?.map((b) => ({ id: b.id, kind: b.kind })) })));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown]);
   useEffect(() => { if (focusId) { worldRef.current?.focusFire(focusId); setFocusId(null); } }, [focusId, shown]);
@@ -351,35 +349,31 @@ export default function Campfire3DPreview() {
     setToast({ key: Date.now(), text: `${RARITIES.find((x) => x.id === drop.rarity)?.name} ${PALETTES[fire.color].name} gem! Tap it to pick up`, gem: drop });
   };
 
-  // Ticking a task for the first time today pays: XP for the fire and a chance of a gem. Finishing a goal's three tasks pays more, with a gem for sure.
-  const tickTask = (fireId: string, goalId: string, i: number) => {
+  burningCountRef.current = (id) => shown.find((f) => f.area.id === id)?.burning?.length ?? 0;
+
+  // Tick a task done: the log burns up and pays the wood's XP again, with a chance of a gem.
+  const finishTask = (fireId: string, taskId: string) => {
     const fire = shown.find((f) => f.area.id === fireId);
-    const goal = fire?.goals?.find((g) => g.id === goalId);
-    if (!fire || !goal) return;
-    const at = new Date();
-    const rw = fire.frozen ? { pays: false, finishesGoal: false } : tickReward(goal.todo, i, at);
-    const earned = rw.pays ? TASK_XP + (rw.finishesGoal ? GOAL_XP : 0) : 0;
-    setFires((all) => all.map((f) => (f.area.id !== fireId ? f : {
-      ...f,
-      goals: patchGoal(f.goals, goalId, { todo: toggleTask(goal.todo, i, at) }),
-      ...(earned ? { percent: fire.pct, xp: fire.xp + earned, since: at.getTime() } : {}),
-    })));
-    if (!rw.pays) { if (!goal.todo || !todayOf(goal.todo, at).done[i]) play('tap'); return; }
-    play(rw.finishesGoal ? 'big' : 'levelUp');
+    const { rest, done } = finishBurning(fire?.burning, taskId);
+    if (!fire || !done) return;
+    const earned = fire.frozen ? 0 : completionXp(done.kind);
+    const at = Date.now();
+    setFires((all) => all.map((f) => (f.area.id !== fireId ? f : { ...f, burning: rest, ...(earned ? { percent: fire.pct, xp: fire.xp + earned, since: at } : {}) })));
+    play('levelUp');
     worldRef.current?.flare(fireId);
+    worldRef.current?.cheerCompanion(fireId);
     const before = levelOfXp(fire.xp), after = levelOfXp(fire.xp + earned);
     if (after > before) {
       const newDesign = tierOfLevel(after).tier > tierOfLevel(before).tier;
       const t = TIERS[tierOfLevel(after).tier - 1];
       window.setTimeout(() => worldRef.current?.celebrate(fireId, [t.fill, '#FFFFFF', t.rim], newDesign), 300);
     }
-    setToast({ key: Date.now(), text: rw.finishesGoal ? `Goal done for today: +${earned} XP and a gem` : `Task done: +${earned} XP${after > before ? ` · Level ${after}` : ''}` });
-    let drop = rollGem('branch', fire.level, fire.color);
-    if (rw.finishesGoal) for (let n = 0; n < 40 && !drop; n++) drop = rollGem('big', 3, fire.color);
-    if (drop) { const d = drop; window.setTimeout(() => spawnGem(fire, d), 900); }
+    setToast({ key: Date.now(), text: earned ? `Done: ${done.note || STICKS[done.kind].name}. +${earned} XP${after > before ? ` · Level ${after}` : ''}` : `Done: ${done.note || STICKS[done.kind].name}` });
+    const drop = rollGem(done.kind, fire.level, fire.color);
+    if (drop && !fire.frozen) window.setTimeout(() => spawnGem(fire, drop), 900);
   };
 
-  const confirm = (entry: FeedEntry & { note: string }) => {
+  const confirm = (entry: FeedEntry & { note: string; inProgress?: boolean }) => {
     if (!pending || !pendingFire) return;
     const fire = pendingFire;
     const to = levelOf(Math.min(MAX_HEAT, fire.pct + STICKS[pending.kind].gain));
@@ -402,6 +396,11 @@ export default function Campfire3DPreview() {
       setPop({ id: fire.area.id, key: Date.now(), up: after > before, text: after > before ? (newDesign ? `New design: ${tierOfLevel(after).name}` : `Level ${after}`) : undefined, gainXp: earned, mult, from: before, to: after, tierFrom: tierOfLevel(before).tier, tierTo: tierOfLevel(after).tier });
     }, 1300);
     setFires((all) => all.map((f) => (f.area.id === fire.area.id ? { ...f, percent: Math.min(MAX_HEAT, fire.pct + gain), xp: currentXp(f, Date.now()) + earned, since: Date.now() } : f)));
+    // a task still in progress: after the wood has flown in and caught fire, a log stays in the fire until you tick it done
+    if (entry.inProgress) {
+      const task = { id: `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, kind: pending.kind, note: entry.note, at: Date.now() };
+      window.setTimeout(() => { setFires((all) => all.map((f) => (f.area.id === fire.area.id ? { ...f, burning: addBurning(f.burning, task) } : f))); play('ignite'); }, 1500);
+    }
     if (fire.ruin > 0) window.setTimeout(() => { play('ignite'); setToast({ key: Date.now() + 2, text: fire.ruin >= 1 ? `${fire.area.name || 'The fire'} is rebuilt` : 'The gloom creature runs away' }); }, 700);
     // the collection: wood and XP counted, maybe a gem
     const drop = rollGem(pending.kind, fire.level, fire.color);
@@ -641,12 +640,11 @@ export default function Campfire3DPreview() {
       {moving && !drag && !panel && <div className="c3-hint" aria-hidden="true">Drag a fire to move it</div>}
       {hint && fires.length > 0 && !moving && !drag && !panel && <div className="c3-hint" aria-hidden="true">Drag wood from the dock onto a fire</div>}
 
-      {!placingId && !drag && shown.map((f) => { const pr = goalProgress(f.goals, clock); if (pr.set === 0) return null; const done = pr.done === pr.set; return (
-        <button key={f.area.id} type="button" ref={(el) => { if (el) chipEls.current.set(f.area.id, el); else chipEls.current.delete(f.area.id); }} className={`c3-taskchip${done ? ' done' : ''}`} style={{ opacity: 0 }}
-          aria-label={`${f.area.name || 'Fire'}: ${pr.done} of ${pr.set} tasks done today. Open goals`} onClick={() => { setSel(f.area.id); setPanel('todo'); }}>
-          <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.500 4.500 4.500L19 7" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" fill="none" /></svg> {pr.done}/{pr.set}
+      {!placingId && !drag && shown.map((f) => { const n = f.burning?.length ?? 0; if (n === 0) return null; return (
+        <button key={f.area.id} type="button" ref={(el) => { if (el) chipEls.current.set(f.area.id, el); else chipEls.current.delete(f.area.id); }} className="c3-taskchip" style={{ opacity: 0 }}
+          aria-label={`${f.area.name || 'Fire'}: ${n} ${n === 1 ? 'task' : 'tasks'} burning. Open them`} onClick={() => { setSel(f.area.id); setPanel('burning'); }}>
+          <svg width="12" height="14" viewBox="0 0 24 28" aria-hidden="true"><path d="M13 1c.5 4.500 6.500 7.500 6.500 14.500a7.500 7.500 0 0 1-15 0c0-3.200 1.600-5.200 3.400-7 .2 2 1 3.200 2.200 3.800C9.600 8.300 10.800 4 13 1Z" fill="currentColor" /></svg> {n}
         </button>); })}
-      {chosen && panel !== 'todo' && !placingId && !drag && <TodayCard goals={chosen.goals ?? []} now={clock} onTick={(goalId, i) => tickTask(chosen.area.id, goalId, i)} onOpenGoals={() => setPanel('todo')} />}
       <div className="c3-bottom" ref={bottomRef}>
         {panel === 'customise' && chosen && (
           <section className="c3-panel" aria-label={`Customise ${chosen.area.name}`}>
@@ -735,10 +733,8 @@ export default function Campfire3DPreview() {
           </section>
         )}
 
-        {panel === 'todo' && chosen && (
-          <GoalsPanel fireName={chosen.area.name} goals={chosen.goals ?? []} now={clock} onClose={() => setPanel(null)}
-            onChange={(goals) => patch({ goals: goals.length ? goals : undefined })}
-            onTick={(goalId, i) => tickTask(chosen.area.id, goalId, i)} />
+        {panel === 'burning' && chosen && (
+          <BurningPanel fireName={chosen.area.name} tasks={chosen.burning ?? []} now={clock.getTime()} onClose={() => setPanel(null)} onDone={(id) => finishTask(chosen.area.id, id)} />
         )}
 
         {panel === 'cool' && chosen && (
@@ -879,10 +875,11 @@ export default function Campfire3DPreview() {
               {chosen.frozen
                 ? <button type="button" className="c3-act ice" onClick={() => setFrozen([chosen.area.id], false)}>Unfreeze</button>
                 : <button type="button" className={`c3-act${panel === 'cool' ? ' on' : ''}`} aria-expanded={panel === 'cool'} onClick={() => togglePanel('cool')}>Cool</button>}
-              {(() => { const pr = goalProgress(chosen.goals, clock); const none = !chosen.goals?.length; return (
-                <button type="button" className={`c3-act${panel === 'todo' ? ' on' : ''}`} aria-expanded={panel === 'todo'} aria-label={none ? 'Goals' : `Goals, ${pr.done} of ${pr.set} tasks done today`} onClick={() => togglePanel('todo')}>
-                  <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.500 4.500 4.500L19 7" stroke="currentColor" strokeWidth="3.200" strokeLinecap="round" strokeLinejoin="round" fill="none" /></svg> {none ? 'Goals' : pr.set === 0 ? 'Goals' : `${pr.done}/${pr.set}`}
-                </button>); })()}
+              {(chosen.burning?.length ?? 0) > 0 && (
+                <button type="button" className={`c3-act${panel === 'burning' ? ' on' : ''}`} aria-expanded={panel === 'burning'} aria-label={`${chosen.burning!.length} tasks burning`} onClick={() => togglePanel('burning')}>
+                  <svg width="11" height="13" viewBox="0 0 24 28" aria-hidden="true"><path d="M13 1c.5 4.500 6.500 7.500 6.500 14.500a7.500 7.500 0 0 1-15 0c0-3.200 1.600-5.200 3.400-7 .2 2 1 3.200 2.200 3.800C9.600 8.300 10.800 4 13 1Z" fill="currentColor" /></svg> {chosen.burning!.length}
+                </button>
+              )}
               <button type="button" className="c3-act" onClick={() => togglePanel('customise')}>Customise</button>
             </div>
           </div>
@@ -981,7 +978,7 @@ export default function Campfire3DPreview() {
         <FeedSheet
           area={pendingFire.area} hours={HOURS}
           prefillMinutes={STICKS[pending.kind].minutes} prefillEffort={STICKS[pending.kind].effort}
-          simple
+          simple track
           footNote={<>Adds <b>+{STICKS[pending.kind].gain}%</b>: {pendingFire.area.name || 'this fire'} goes from <b>{Math.round(pendingFire.pct)}%</b> to <b>{Math.min(MAX_HEAT, Math.round(pendingFire.pct + STICKS[pending.kind].gain))}%</b>.</>}
           onClose={cancelPending}
           onConfirm={(entry) => confirm(entry)}
