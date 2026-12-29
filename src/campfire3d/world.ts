@@ -6,7 +6,7 @@ import { buildGem, type GemModel } from './gems3d';
 import type { Rarity } from './collection';
 import { buildTier, type TierDecor } from './tiers';
 import type { Tier } from './mastery';
-import { buildCreature, buildPest, pestFor, autoCreature, CREATURE_IDS, type Creature, type CreatureId, type PestId } from './creatures';
+import { buildCreature, buildPest, pestFor, autoCreature, CREATURE_IDS, type Creature, type CreatureId, type PestId, type PetId } from './creatures';
 import { flameGeometry, type FlameShape } from './flame';
 import { PALETTES, type PaletteId } from './palettes';
 import { Particles } from './particles';
@@ -787,7 +787,7 @@ export class CampfireWorld {
   /** Rain, snow, falling leaves and wind. */
   setWeather(w: AtmoInput): void { this.atmo.set(w); this.boost(1500); }
   /** The creature that walks between the fires, or null for none. */
-  setCompanion(kind: CreatureId | null): void { this.atmo.setCompanion(kind); this.boost(1500); }
+  setCompanion(kind: PetId | null): void { this.atmo.setCompanion(kind); this.boost(1500); }
   /** The companion runs to a fire you just fed. */
   cheerCompanion(fireId: string): void { this.atmo.cheer(fireId); this.boost(3000); }
 

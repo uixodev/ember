@@ -794,6 +794,66 @@ function smoke(): Creature {
   });
 }
 
+// ---- Cinder: the little companion who runs between the fires. It lives on no campfire ---------------
+/** The companion's own creature, not one of the fire creatures: a round living ember with a flame tuft. */
+export type PetId = CreatureId | 'cinder';
+export const PET_NAMES: Record<PetId, string> = { ...CREATURE_NAMES, cinder: 'Cinder (ember sprite)' };
+
+function cinder(ramp: string[]): Creature {
+  const b = new Builder();
+  const g = b.group;
+  // a round coal body and a big head, like a small child
+  b.add(g, sph(0.25), 0, 0.27, 0, 1.1, 0.95, 1.05);
+  const head = b.pivot(g, 0, 0.5, 0.04);
+  b.add(head, sph(0.23), 0, 0, 0, 1.12, 0.98, 1.02);
+  // big sparkly eyes, rosy cheeks and a tiny smile
+  b.eye(head, 0.07, -0.1, 0.02, 0.19, true); b.eye(head, 0.07, 0.1, 0.02, 0.19, true);
+  b.eye(head, 0.04, -0.1, 0.02, 0.25); b.eye(head, 0.04, 0.1, 0.02, 0.25);
+  b.eye(head, 0.014, -0.085, 0.045, 0.28, true); b.eye(head, 0.014, 0.115, 0.045, 0.28, true);
+  b.add(head, sph(0.045), -0.18, -0.07, 0.15, 1, 0.6, 0.5); b.add(head, sph(0.045), 0.18, -0.07, 0.15, 1, 0.6, 0.5);
+  b.add(head, sph(0.03), 0, -0.1, 0.22, 2, 0.5, 0.6);
+  // a tuft of three little flames on top that sway
+  const tuft = b.pivot(head, 0, 0.2, 0);
+  const tongues = [cone(0.07, 0.3), cone(0.06, 0.22), cone(0.06, 0.2)];
+  b.add(tuft, tongues[0], 0, 0, 0, 1, 1, 1);
+  const l = b.add(tuft, tongues[1], -0.08, -0.01, 0, 1, 1, 1, 0, 0, 0.5);
+  const r = b.add(tuft, tongues[2], 0.08, -0.01, 0, 1, 1, 1, 0, 0, -0.5);
+  // stubby arms and feet
+  const arms: THREE.Group[] = [], feet: THREE.Group[] = [];
+  for (const side of [-1, 1]) {
+    const a = b.pivot(g, side * 0.26, 0.32, 0.02);
+    b.add(a, sph(0.065), side * 0.03, -0.05, 0, 0.9, 1.6, 0.9);
+    arms.push(a);
+    const f = b.pivot(g, side * 0.13, 0.07, 0.04);
+    b.add(f, sph(0.085), 0, 0, 0.04, 1, 0.6, 1.4);
+    feet.push(f);
+  }
+  // a curled tail with a flame at the end
+  const tail = b.pivot(g, 0, 0.2, -0.22);
+  b.add(tail, sph(0.06), 0, 0.02, -0.04);
+  b.add(tail, sph(0.05), 0, 0.1, -0.1);
+  b.add(tail, sph(0.04), 0, 0.2, -0.12);
+  const tip = b.add(tail, cone(0.05, 0.18), 0, 0.22, -0.12);
+  return b.finish(ramp, (t) => {
+    const k = Math.sin(t * 7);
+    feet[0].rotation.x = k * 0.5; feet[1].rotation.x = -k * 0.5;
+    feet[0].position.y = 0.07 + Math.max(0, k) * 0.04; feet[1].position.y = 0.07 + Math.max(0, -k) * 0.04;
+    arms[0].rotation.x = -k * 0.45; arms[1].rotation.x = k * 0.45;
+    arms[0].rotation.z = -0.15; arms[1].rotation.z = 0.15;
+    tuft.rotation.z = Math.sin(t * 3.1) * 0.14; tuft.rotation.x = Math.sin(t * 2.3 + 1) * 0.1;
+    l.scale.y = 0.9 + Math.sin(t * 5.2) * 0.12; r.scale.y = 0.9 + Math.sin(t * 4.6 + 2) * 0.12;
+    tail.rotation.x = Math.sin(t * 3.4) * 0.18; tail.rotation.z = Math.sin(t * 2.7) * 0.25;
+    tip.scale.y = 1 + Math.sin(t * 6) * 0.15;
+    head.rotation.z = Math.sin(t * 1.6) * 0.06;
+    g.userData.bob = Math.abs(k) * 0.04;
+  });
+}
+
+/** What the companion can be: Cinder, or any of the fire creatures. */
+export function buildPet(id: PetId, ramp: string[]): Creature {
+  return id === 'cinder' ? cinder(ramp) : buildCreature(id, ramp);
+}
+
 const PEST_BUILDERS: Record<PestId, () => Creature> = { gloom, chill, gnaw, smoke };
 export const buildPest = (id: PestId): Creature => PEST_BUILDERS[id]();
 export const pestFor = (areaId: string): PestId => PEST_IDS[Math.abs([...areaId].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7)) % PEST_IDS.length];

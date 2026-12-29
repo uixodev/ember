@@ -31,7 +31,7 @@ import { useCloud } from './cloud/useCloud';
 import { LEVEL_NAMES, formatSpan, formatWhen } from './engine/format';
 import { DEFAULT_ACTIVE_HOURS, type Level as HeatLevel } from './engine/heat';
 import { CampfireWorld, FIRE_STYLES, MAX_FIRES, layoutFires, type GroundGem, type DragState, type FireStyle, type LabelPos, type Level, type Size } from './campfire3d/world';
-import { CREATURE_IDS, CREATURE_NAMES, autoCreature, type CreatureId } from './campfire3d/creatures';
+import { CREATURE_IDS, CREATURE_NAMES, PET_NAMES, autoCreature, type CreatureId, type PetId } from './campfire3d/creatures';
 import { PALETTES, PALETTE_IDS, type PaletteId } from './campfire3d/palettes';
 import { STICKS, type StickKind } from './campfire3d/sticks';
 import type { FeedEntry } from './store/store';
@@ -157,12 +157,17 @@ export default function Campfire3DPreview() {
   const [tip, setTip] = useState<'heat' | 'xp' | null>(null);
   useEffect(() => { if (!tip) return; const t = window.setTimeout(() => setTip(null), 6000); return () => window.clearTimeout(t); }, [tip]);
   // Atmosphere: sky by the real time, weather, nature sounds and a companion that walks between the fires. Kept on this device.
-  type Atmo = { sky: boolean; weather: WeatherSetting; sounds: boolean; pet: CreatureId | 'none' };
+  type Atmo = { sky: boolean; weather: WeatherSetting; sounds: boolean; pet: PetId | 'none' };
   const [atmo, setAtmo] = useState<Atmo>(() => {
-    const d: Atmo = { sky: true, weather: 'auto', sounds: true, pet: 'fox' };
-    try { return { ...d, ...(JSON.parse(window.localStorage.getItem('ember:atmo') ?? '{}') as Partial<Atmo>) }; } catch { return d; }
+    const d: Atmo = { sky: true, weather: 'auto', sounds: true, pet: 'cinder' };
+    try {
+      const got = JSON.parse(window.localStorage.getItem('ember:atmo') ?? '{}') as Partial<Atmo> & { petV?: number };
+      // the companion used to be a fire creature; the new little Cinder replaces it once
+      if (!got.petV) { got.pet = 'cinder'; got.petV = 2; }
+      return { ...d, ...got };
+    } catch { return d; }
   });
-  const patchAtmo = (p: Partial<Atmo>) => setAtmo((a) => { const n = { ...a, ...p }; try { window.localStorage.setItem('ember:atmo', JSON.stringify(n)); } catch { /* it just will not be remembered */ } return n; });
+  const patchAtmo = (p: Partial<Atmo>) => setAtmo((a) => { const n = { ...a, ...p }; try { window.localStorage.setItem('ember:atmo', JSON.stringify({ ...n, petV: 2 })); } catch { /* it just will not be remembered */ } return n; });
   // the clock moves once a minute, and again when you come back to the page
   const [clock, setClock] = useState(() => new Date());
   useEffect(() => {
@@ -906,6 +911,7 @@ export default function Campfire3DPreview() {
               <label className="c3-lab-inline" htmlFor="c3-pet">Companion</label>
               <select id="c3-pet" className="c3-select" value={atmo.pet} onChange={(e) => patchAtmo({ pet: e.target.value as Atmo['pet'] })}>
                 <option value="none">None</option>
+                <option value="cinder">{PET_NAMES.cinder}</option>
                 {CREATURE_IDS.map((c) => <option key={c} value={c}>{CREATURE_NAMES[c]}</option>)}
               </select>
             </div>

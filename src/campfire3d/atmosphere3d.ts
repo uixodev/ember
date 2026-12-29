@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Particles } from './particles';
-import { buildCreature, type Creature, type CreatureId } from './creatures';
+import { buildPet, type Creature, type PetId } from './creatures';
 import { PALETTES } from './palettes';
 import { Companion, type CompanionFire } from './companion';
 import type { Weather } from './atmosphere';
@@ -33,8 +33,8 @@ export class Atmosphere3D {
   private readonly leafP: Particles;
   private readonly snowState = new Float32Array(SNOW * 4); // x, y, z, phase
   private readonly leafState = new Float32Array(LEAVES * 4);
-  private pet: { id: CreatureId; obj: Creature } | null = null;
-  private petWanted: CreatureId | null = null;
+  private pet: { id: PetId; obj: Creature } | null = null;
+  private petWanted: PetId | null = null;
   private petShown = 0;
   private area = { cx: 0, cz: 0, ex: 6, dz: 5 };
 
@@ -133,14 +133,14 @@ export class Atmosphere3D {
   // ---- the companion ----------------------------------------------------------------------
 
   /** Which creature walks around, or null for none. */
-  setCompanion(kind: CreatureId | null): void { this.petWanted = kind; }
+  setCompanion(kind: PetId | null): void { this.petWanted = kind; }
   cheer(fireId: string): void { this.companion.cheer(fireId); }
 
   updateCompanion(dt: number, t: number, fires: CompanionFire[]): void {
     const want = this.petWanted;
     if (this.pet && this.pet.id !== want) this.dropPet();
     if (want && !this.pet && fires.length > 0) {
-      const obj = buildCreature(want, PALETTES.sky.ramp);
+      const obj = buildPet(want, PALETTES.sky.ramp);
       obj.group.scale.setScalar(0.8);
       this.scene.add(obj.group);
       this.pet = { id: want, obj };
