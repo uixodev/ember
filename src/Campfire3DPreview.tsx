@@ -12,7 +12,9 @@ import { Shield } from './campfire3d/Shield';
 import { TIERS, WOOD_XP, levelOfXp, progressInLevel, tierOfLevel, xpMultiplier, xpToReach, type Tier } from './campfire3d/mastery';
 import { CollectionScreen } from './campfire3d/CollectionScreen';
 import { RankingScreen } from './campfire3d/RankingScreen';
-import { MAX_TASK_LENGTH, progressOf, setTask, toggleTask, todayOf } from './campfire3d/todo';
+import { goalProgress, patchGoal, tickReward, toggleTask, todayOf } from './campfire3d/todo';
+import { TodayCard } from './campfire3d/TodayCard';
+import { GoalsPanel } from './campfire3d/GoalsPanel';
 import { Gem } from './campfire3d/Gem';
 import { RARITIES, addGem, emptyCollection, recordFeed, rollGem, type Collection, type GemDrop } from './campfire3d/collection';
 import { DEFAULT_RUIN_HOURS, HOUR, RUIN_CHOICES, coldForMs, deadForMs, drainPerHour, msUntilNoXp, ruinProgress, xpAfterCold } from './campfire3d/neglect';
@@ -84,6 +86,8 @@ type Panel = null | 'customise' | 'menu' | 'cool' | 'todo';
 type Tab = 'size' | 'colour' | 'style' | 'creature' | 'level';
 
 // fixed stars, so the sky does not change between visits
+const TASK_XP = 5;
+const GOAL_XP = 20;
 const STARS = Array.from({ length: 70 }, (_, i) => { const r = (n: number) => { const x = Math.sin(i * 12.9898 + n * 78.233) * 43758.5453; return x - Math.floor(x); }; return { x: r(1) * 100, y: r(2) * 70, r: 1 + Math.round(r(3) * 1.6), d: r(4) * 4 }; });
 
 export default function Campfire3DPreview() {
@@ -328,6 +332,46 @@ export default function Campfire3DPreview() {
   pickUpRef.current = pickUp;
   gemTapRef.current = (id) => pickUp(id);
 
+  // a gem hops out of the fire and lands on the ground: tap it to pick it up
+  const spawnGem = (fire: Live, drop: GemDrop) => {
+    const scale = [0.78, 0.92, 1.08, 1.28][fire.size - 1];
+    const a = Math.random() * Math.PI * 2, r = (1.9 + Math.random() * 0.9) * scale;
+    const origin = fire.pos ?? { x: 0, z: 0 };
+    const gem: GroundGem = { id: `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, color: drop.color as PaletteId, rarity: drop.rarity, x: origin.x + Math.cos(a) * r, z: origin.z + Math.sin(a) * r, born: Date.now(), fromX: origin.x, fromZ: origin.z };
+    if (groundRef.current.length >= 30) pickUpRef.current(groundRef.current[0].id, true);
+    setGround((all) => [...all, gem]);
+    play('levelUp');
+    setToast({ key: Date.now(), text: `${RARITIES.find((x) => x.id === drop.rarity)?.name} ${PALETTES[fire.color].name} gem! Tap it to pick up`, gem: drop });
+  };
+
+  // Ticking a task for the first time today pays: XP for the fire and a chance of a gem. Finishing a goal's three tasks pays more, with a gem for sure.
+  const tickTask = (fireId: string, goalId: string, i: number) => {
+    const fire = shown.find((f) => f.area.id === fireId);
+    const goal = fire?.goals?.find((g) => g.id === goalId);
+    if (!fire || !goal) return;
+    const at = new Date();
+    const rw = fire.frozen ? { pays: false, finishesGoal: false } : tickReward(goal.todo, i, at);
+    const earned = rw.pays ? TASK_XP + (rw.finishesGoal ? GOAL_XP : 0) : 0;
+    setFires((all) => all.map((f) => (f.area.id !== fireId ? f : {
+      ...f,
+      goals: patchGoal(f.goals, goalId, { todo: toggleTask(goal.todo, i, at) }),
+      ...(earned ? { percent: fire.pct, xp: fire.xp + earned, since: at.getTime() } : {}),
+    })));
+    if (!rw.pays) { if (!goal.todo || !todayOf(goal.todo, at).done[i]) play('tap'); return; }
+    play(rw.finishesGoal ? 'big' : 'levelUp');
+    worldRef.current?.flare(fireId);
+    const before = levelOfXp(fire.xp), after = levelOfXp(fire.xp + earned);
+    if (after > before) {
+      const newDesign = tierOfLevel(after).tier > tierOfLevel(before).tier;
+      const t = TIERS[tierOfLevel(after).tier - 1];
+      window.setTimeout(() => worldRef.current?.celebrate(fireId, [t.fill, '#FFFFFF', t.rim], newDesign), 300);
+    }
+    setToast({ key: Date.now(), text: rw.finishesGoal ? `Goal done for today: +${earned} XP and a gem` : `Task done: +${earned} XP${after > before ? ` · Level ${after}` : ''}` });
+    let drop = rollGem('branch', fire.level, fire.color);
+    if (rw.finishesGoal) for (let n = 0; n < 40 && !drop; n++) drop = rollGem('big', 3, fire.color);
+    if (drop) { const d = drop; window.setTimeout(() => spawnGem(fire, d), 900); }
+  };
+
   const confirm = (entry: FeedEntry & { note: string }) => {
     if (!pending || !pendingFire) return;
     const fire = pendingFire;
@@ -357,16 +401,7 @@ export default function Campfire3DPreview() {
     let col = recordFeed(collection, { kind: pending.kind, xp: earned, levelsGained: after - before, at: Date.now() });
     setCollection(col);
     // a gem hops out of the fire and lands on the ground: tap it to pick it up
-    if (drop) window.setTimeout(() => {
-      const scale = [0.78, 0.92, 1.08, 1.28][fire.size - 1];
-      const a = Math.random() * Math.PI * 2, r = (1.9 + Math.random() * 0.9) * scale;
-      const origin = fire.pos ?? { x: 0, z: 0 };
-      const gem: GroundGem = { id: `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, color: drop.color as PaletteId, rarity: drop.rarity, x: origin.x + Math.cos(a) * r, z: origin.z + Math.sin(a) * r, born: Date.now(), fromX: origin.x, fromZ: origin.z };
-      if (groundRef.current.length >= 30) pickUpRef.current(groundRef.current[0].id, true);
-      setGround((all) => [...all, gem]);
-      play('levelUp');
-      setToast({ key: Date.now(), text: `${RARITIES.find((x) => x.id === drop.rarity)?.name} ${PALETTES[fire.color].name} gem! Tap it to pick up`, gem: drop });
-    }, 1500);
+    if (drop) window.setTimeout(() => spawnGem(fire, drop), 1500);
     setEvents((all) => [...all, { id: Date.now(), areaId: fire.area.id, areaName: fire.area.name, swatch: PALETTES[fire.color].swatch, at: Date.now(), note: entry.note, minutes: entry.minutes ?? 5, gain: STICKS[pending.kind].gain, xp: earned }]);
     setPending(null);
   };
@@ -599,6 +634,7 @@ export default function Campfire3DPreview() {
       {moving && !drag && !panel && <div className="c3-hint" aria-hidden="true">Drag a fire to move it</div>}
       {hint && fires.length > 0 && !moving && !drag && !panel && <div className="c3-hint" aria-hidden="true">Drag wood from the dock onto a fire</div>}
 
+      {chosen && panel !== 'todo' && !placingId && !drag && <TodayCard goals={chosen.goals ?? []} now={clock} onTick={(goalId, i) => tickTask(chosen.area.id, goalId, i)} onOpenGoals={() => setPanel('todo')} />}
       <div className="c3-bottom" ref={bottomRef}>
         {panel === 'customise' && chosen && (
           <section className="c3-panel" aria-label={`Customise ${chosen.area.name}`}>
@@ -687,28 +723,11 @@ export default function Campfire3DPreview() {
           </section>
         )}
 
-        {panel === 'todo' && chosen && (() => {
-          const list = todayOf(chosen.todo, clock);
-          const pr = progressOf(chosen.todo, clock);
-          return (
-            <section className="c3-panel" aria-label={`Today's tasks for ${chosen.area.name}`}>
-              <div className="c3-panel-head"><b>Today · {chosen.area.name || 'this fire'}</b><button type="button" className="c3-x" aria-label="Close" onClick={() => setPanel(null)}>×</button></div>
-              <ul className="td-list">
-                {list.tasks.map((text, i) => (
-                  <li key={i} className={`td-row${list.done[i] ? ' done' : ''}`}>
-                    <button type="button" role="checkbox" aria-checked={list.done[i]} aria-label={text.trim() ? `Done: ${text}` : `Task ${i + 1}: write it first`} disabled={text.trim() === ''}
-                      className="td-box" onClick={() => { const was = list.done[i]; patch({ todo: toggleTask(chosen.todo, i, clock) }); if (!was) { play('tap'); if (pr.done + 1 === pr.set && pr.set === 3) setToast({ key: Date.now(), text: 'All 3 done today. Nice.' }); } }}>
-                      <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.500 4.500 4.500L19 7" stroke="currentColor" strokeWidth="3.600" strokeLinecap="round" strokeLinejoin="round" fill="none" /></svg>
-                    </button>
-                    <input className="td-input" value={text} maxLength={MAX_TASK_LENGTH} placeholder={`Task ${i + 1} for ${chosen.area.name || 'this fire'}`} aria-label={`Task ${i + 1}`}
-                      onChange={(e) => patch({ todo: setTask(chosen.todo, i, e.target.value, clock) })} />
-                  </li>
-                ))}
-              </ul>
-              <span className="camp-size-note">{pr.set === 0 ? 'Write up to 3 small tasks. They stay here and come back unticked every day.' : `${pr.done} of ${pr.set} done today. The ticks clear at midnight; the tasks stay.`}</span>
-            </section>
-          );
-        })()}
+        {panel === 'todo' && chosen && (
+          <GoalsPanel fireName={chosen.area.name} goals={chosen.goals ?? []} now={clock} onClose={() => setPanel(null)}
+            onChange={(goals) => patch({ goals: goals.length ? goals : undefined })}
+            onTick={(goalId, i) => tickTask(chosen.area.id, goalId, i)} />
+        )}
 
         {panel === 'cool' && chosen && (
           <section className="c3-panel" aria-label={`Cool down ${chosen.area.name}`}>
@@ -848,9 +867,9 @@ export default function Campfire3DPreview() {
               {chosen.frozen
                 ? <button type="button" className="c3-act ice" onClick={() => setFrozen([chosen.area.id], false)}>Unfreeze</button>
                 : <button type="button" className={`c3-act${panel === 'cool' ? ' on' : ''}`} aria-expanded={panel === 'cool'} onClick={() => togglePanel('cool')}>Cool</button>}
-              {(() => { const pr = progressOf(chosen.todo, clock); return (
-                <button type="button" className={`c3-act${panel === 'todo' ? ' on' : ''}`} aria-expanded={panel === 'todo'} aria-label={`Today's tasks, ${pr.done} of ${pr.set || 3} done`} onClick={() => togglePanel('todo')}>
-                  <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.500 4.500 4.500L19 7" stroke="currentColor" strokeWidth="3.200" strokeLinecap="round" strokeLinejoin="round" fill="none" /></svg> {pr.done}/{pr.set || 3}
+              {(() => { const pr = goalProgress(chosen.goals, clock); const none = !chosen.goals?.length; return (
+                <button type="button" className={`c3-act${panel === 'todo' ? ' on' : ''}`} aria-expanded={panel === 'todo'} aria-label={none ? 'Goals' : `Goals, ${pr.done} of ${pr.set} tasks done today`} onClick={() => togglePanel('todo')}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.500 4.500 4.500L19 7" stroke="currentColor" strokeWidth="3.200" strokeLinecap="round" strokeLinejoin="round" fill="none" /></svg> {none ? 'Goals' : pr.set === 0 ? 'Goals' : `${pr.done}/${pr.set}`}
                 </button>); })()}
               <button type="button" className="c3-act" onClick={() => togglePanel('customise')}>Customise</button>
             </div>
