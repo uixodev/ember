@@ -19,12 +19,19 @@ export type Level = 0 | 1 | 2 | 3;
 export type Size = 1 | 2 | 3 | 4;
 
 /** How the flames look and move. */
-export type FireStyle = 'camp' | 'inferno' | 'torch' | 'swirl' | 'wisp' | 'candle' | 'crystal' | 'bonfire' | 'ring' | 'fountain' | 'twin' | 'nova' | 'lotus' | 'meadow';
+export type FireStyle = 'camp' | 'inferno' | 'torch' | 'swirl' | 'wisp' | 'candle' | 'crystal' | 'bonfire' | 'ring' | 'fountain' | 'twin' | 'nova' | 'lotus' | 'meadow' | 'halo' | 'fireflies' | 'crown' | 'tornado' | 'helix' | 'henge' | 'volcano' | 'rose' | 'trio' | 'comet';
+/** Styles whose flames float and drift in the air instead of standing on the coals. */
+const FLOATING: ReadonlySet<FireStyle> = new Set<FireStyle>(['wisp', 'halo', 'fireflies', 'comet']);
+/** Styles whose whole flame group slowly turns. */
+const SPINNING: Partial<Record<FireStyle, number>> = { swirl: 1.15, crystal: 0.35, tornado: 2.1, helix: 0.9, crown: -0.3, comet: 0 };
 export const FIRE_STYLES: { id: FireStyle; name: string }[] = [
   { id: 'camp', name: 'Campfire' }, { id: 'inferno', name: 'Inferno' }, { id: 'torch', name: 'Torch' }, { id: 'swirl', name: 'Swirl' },
   { id: 'wisp', name: 'Wisps' }, { id: 'candle', name: 'Candle' }, { id: 'crystal', name: 'Crystal' },
   { id: 'bonfire', name: 'Bonfire' }, { id: 'ring', name: 'Ring of fire' }, { id: 'fountain', name: 'Fountain' }, { id: 'twin', name: 'Twin towers' },
   { id: 'nova', name: 'Nova' }, { id: 'lotus', name: 'Lotus' }, { id: 'meadow', name: 'Meadow' },
+  { id: 'halo', name: 'Halo' }, { id: 'fireflies', name: 'Fireflies' }, { id: 'crown', name: 'Crown' }, { id: 'tornado', name: 'Tornado' },
+  { id: 'helix', name: 'Helix' }, { id: 'henge', name: 'Henge' }, { id: 'volcano', name: 'Volcano' }, { id: 'rose', name: 'Rose' },
+  { id: 'trio', name: 'Trio' }, { id: 'comet', name: 'Comet' },
 ];
 
 export interface FireSpec {
@@ -375,6 +382,37 @@ export class CampfireWorld {
       ring(1, 0, 1.7, 1.9, 0.9); ring(6, 0.3, 1.2, 1.5, 1, 'round', undefined, 0.3); ring(7, 0.5, 0.85, 1.1, 1.1, 'round', undefined, 0.6);
     } else if (style === 'meadow') {
       for (let i = 0; i < 24; i++) { const a = r() * Math.PI * 2, d = Math.sqrt(r()) * 0.95; out.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, w: 0.2 + r() * 0.1, h: 0.4 + r() * 0.6, shape: 'slim', speed: 2 + r() * 1.5 }); }
+    } else if (style === 'halo') {
+      // a ring of small flames floating in the air, hovering all at one height
+      for (let i = 0; i < 9; i++) out.push({ x: 0, z: 0, w: 0.3, h: 0.62, shape: 'round', speed: 1.5, orbitR: 0.82, orbitA: (i / 9) * Math.PI * 2, hover: 1.25 });
+      out.push({ x: 0, z: 0, w: 0.5, h: 1.0, shape: 'round', speed: 1.4 });
+    } else if (style === 'fireflies') {
+      for (let i = 0; i < 16; i++) out.push({ x: 0, z: 0, w: 0.14 + r() * 0.06, h: 0.26 + r() * 0.16, shape: 'round', speed: 1.8 + r() * 1.5, orbitR: 0.15 + r() * 0.95, orbitA: r() * 6.28, hover: 0.2 + r() * 1.9 });
+    } else if (style === 'comet') {
+      // one bright head chased by a tail of smaller flames along the same orbit
+      out.push({ x: 0, z: 0, w: 0.42, h: 1.0, shape: 'round', speed: 1.4, orbitR: 0.75, orbitA: 0, hover: 0.95 });
+      for (let i = 0; i < 8; i++) out.push({ x: 0, z: 0, w: 0.4 - i * 0.03, h: 0.85 - i * 0.07, shape: 'round', speed: 1.6, orbitR: 0.75, orbitA: -i * 0.3, hover: 0.9 - i * 0.04 });
+    } else if (style === 'crown') {
+      // pointed flames round the rim, tall and short taking turns, leaning out like a crown
+      for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; const tall = i % 2 === 0; out.push({ x: Math.cos(a) * 0.62, z: Math.sin(a) * 0.62, w: tall ? 0.46 : 0.36, h: tall ? 1.7 : 1.05, shape: 'crystal', speed: 1.2, lean: 0.18 }); }
+      ring(1, 0, 0.7, 0.9, 0.7, 'round');
+    } else if (style === 'tornado') {
+      // a funnel: narrow at the bottom, flames spiral wider and taller as they climb
+      for (let i = 0; i < 18; i++) { const a = i * 0.85; const rad = 0.05 + i * 0.04; out.push({ x: Math.cos(a) * rad, z: Math.sin(a) * rad, w: 0.3 + i * 0.012, h: 0.5 + i * 0.1, shape: 'slim', speed: 2.8, lean: 0.12 + i * 0.012 }); }
+    } else if (style === 'helix') {
+      // two strands winding round each other
+      for (let i = 0; i < 16; i++) for (const side of [0, Math.PI]) { const a = i * 0.7 + side; out.push({ x: Math.cos(a) * 0.62, z: Math.sin(a) * 0.62, w: 0.24, h: 0.6 + ((i % 8) / 8) * 1.2, shape: 'slim', speed: 2.2 }); }
+    } else if (style === 'henge') {
+      // standing stones of fire
+      for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; out.push({ x: Math.cos(a) * 0.7, z: Math.sin(a) * 0.7, w: 0.42, h: 1.5, shape: 'slim', speed: 1.1 }); }
+      ring(1, 0, 0.5, 0.65, 0.6, 'round');
+    } else if (style === 'volcano') {
+      ring(1, 0, 2.3, 2.6, 0.7, 'slim', 2.4); ring(6, 0.25, 1.2, 1.8, 0.6, 'slim', 2.6, 0.55); ring(12, 0.8, 0.35, 0.6, 1.1, 'round', undefined, -0.1);
+    } else if (style === 'rose') {
+      // petals folded in round a bud
+      ring(1, 0, 1.5, 1.7, 0.7, 'round'); ring(5, 0.22, 1.25, 1.5, 0.95, 'round', undefined, -0.35); ring(7, 0.45, 0.95, 1.2, 1, 'round', undefined, -0.3); ring(9, 0.68, 0.6, 0.85, 1, 'round', undefined, -0.2);
+    } else if (style === 'trio') {
+      for (const [cx, cz, hh] of [[0, -0.5, 1.9], [-0.55, 0.38, 1.4], [0.55, 0.38, 1.4]] as const) { ring(1, 0, hh, hh + 0.2, 0.85, 'round', undefined, undefined, cx, cz); ring(4, 0.2, hh * 0.5, hh * 0.75, 0.75, 'round', undefined, undefined, cx, cz); }
     } else {
       // wisps: small flames that float and drift around above the coals
       for (let i = 0; i < 8; i++) out.push({ x: 0, z: 0, w: 0.26 + r() * 0.08, h: 0.5 + r() * 0.3, shape: 'slim', speed: 1.4 + r(), orbitR: 0.28 + r() * 0.5, orbitA: r() * 6.28, hover: 0.5 + r() * 0.9 });
@@ -884,7 +922,7 @@ export class CampfireWorld {
         const r = rngOf(100);
         for (const p of this.tonguePlan(id, r)) {
           const mesh = new THREE.Mesh(this.flameFor(color, p.shape), this.flameMat);
-          if (id === 'wisp') {
+          if (FLOATING.has(id)) {
             const a = p.orbitA ?? 0;
             mesh.position.set(Math.cos(a) * (p.orbitR ?? 0), (p.hover ?? 0) * 1.2, Math.sin(a) * (p.orbitR ?? 0));
             mesh.scale.set(p.w * 1.0, p.h * 1.35, p.w * 1.0);
@@ -1272,7 +1310,7 @@ export class CampfireWorld {
       if (F > 0.3) anyWarm = true;
 
       const style = f.spec.style;
-      f.flames.rotation.y = calm ? 0 : style === 'swirl' ? t * 1.15 : style === 'crystal' ? t * 0.35 : 0;
+      f.flames.rotation.y = calm ? 0 : t * (SPINNING[style] ?? 0);
       const amp = style === 'crystal' ? 0.35 : style === 'candle' ? 0.6 : 1;
       for (const tg of f.tongues) {
         const on = F * 1.18 > tg.need * 0.92;
@@ -1282,12 +1320,12 @@ export class CampfireWorld {
         const w = calm ? 0 : Math.sin(t * tg.speed + tg.phase) * amp;
         const w2 = calm ? 0 : Math.sin(t * tg.speed * 0.7 + tg.phase * 1.7) * amp;
         const wd = (0.62 + F * 0.5) * (1 + f.flare * 0.25);
-        if (style === 'wisp') {
-          const a = tg.orbitA + t * 0.55 * (0.6 + (tg.phase % 1));
+        if (FLOATING.has(style)) {
+          const a = style === 'comet' ? tg.orbitA + t * 1.5 : style === 'halo' ? tg.orbitA + t * 0.35 : tg.orbitA + t * 0.55 * (0.6 + (tg.phase % 1));
           tg.mesh.position.set(Math.cos(a) * tg.orbitR, tg.hover * (0.4 + F * 0.8) + (calm ? 0 : Math.sin(t * 1.3 + tg.phase) * 0.14), Math.sin(a) * tg.orbitR);
           tg.mesh.scale.set(tg.baseW * (0.9 + 0.2 * w2) * wd, tg.baseH * (0.55 + F * 0.8) * (1 + 0.18 * w) * boost, tg.baseW * (0.9 - 0.2 * w2) * wd);
           tg.mesh.rotation.set(0.1 * w2, 0, 0.1 * w);
-        } else if (style === 'swirl') {
+        } else if (style === 'swirl' || style === 'tornado') {
           const ang = Math.atan2(tg.z, tg.x);
           tg.mesh.scale.set(tg.baseW * (1 + 0.08 * w2) * wd, tg.baseH * k * (1 + 0.1 * w) * boost, tg.baseW * (1 - 0.08 * w2) * wd);
           tg.mesh.rotation.set(Math.cos(ang) * 0.42, 0, Math.sin(ang) * 0.42);
@@ -1545,7 +1583,7 @@ export class CampfireWorld {
     let top = 0;
     for (const tg of f.tongues) {
       if (!tg.mesh.visible) continue;
-      top = Math.max(top, f.spec.style === 'wisp' ? tg.hover * (0.4 + F0 * 0.8) + tg.baseH * 0.9 : tg.baseH * (0.3 + F0));
+      top = Math.max(top, FLOATING.has(f.spec.style) ? tg.hover * (0.4 + F0 * 0.8) + tg.baseH * 0.9 : tg.baseH * (0.3 + F0));
     }
     const bob = this.opts.reducedMotion ? 0 : Math.sin(t * 2 + f.index) * 0.05;
     const e = show < 1 ? 1 - Math.pow(1 - show, 3) * (1 + 0.6 * Math.cos(show * 3)) : 1;
