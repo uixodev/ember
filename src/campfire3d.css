@@ -577,3 +577,15 @@ button.c3-line { padding: 0; min-height: 28px; margin: 0; }
 @media (prefers-reduced-motion: reduce) { .c3-night i { animation: none; } }
 .c3-select { min-height: 44px; padding: 0 14px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .12); color: #fff; font: 650 14px/1 var(--font); }
 .c3-select option { color: #1C1850; }
+
+/* ---- daily to-do list for a fire ---- */
+.c3-act svg { vertical-align: -2px; }
+.td-list { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 8px; }
+.td-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 6px; border-radius: 16px; background: rgba(255, 255, 255, .08); }
+.td-box { flex: none; width: 44px; height: 44px; border: 0; border-radius: 14px; background: rgba(15, 12, 60, .5); color: transparent; display: grid; place-items: center; cursor: pointer; touch-action: manipulation; }
+.td-box:disabled { opacity: .4; cursor: default; }
+.td-row.done .td-box { background: #fff; color: #2F2A8F; }
+.td-input { flex: 1; min-width: 0; min-height: 44px; border: 0; background: transparent; color: #fff; font: 650 16px/1.2 var(--font); outline: none; }
+.td-input::placeholder { color: rgba(255, 255, 255, .45); font-weight: 500; }
+.td-input:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; border-radius: 8px; }
+.td-row.done .td-input { color: rgba(255, 255, 255, .6); text-decoration: line-through; }

@@ -12,6 +12,7 @@ import { Shield } from './campfire3d/Shield';
 import { TIERS, WOOD_XP, levelOfXp, progressInLevel, tierOfLevel, xpMultiplier, xpToReach, type Tier } from './campfire3d/mastery';
 import { CollectionScreen } from './campfire3d/CollectionScreen';
 import { RankingScreen } from './campfire3d/RankingScreen';
+import { MAX_TASK_LENGTH, progressOf, setTask, toggleTask, todayOf } from './campfire3d/todo';
 import { Gem } from './campfire3d/Gem';
 import { RARITIES, addGem, emptyCollection, recordFeed, rollGem, type Collection, type GemDrop } from './campfire3d/collection';
 import { DEFAULT_RUIN_HOURS, HOUR, RUIN_CHOICES, coldForMs, deadForMs, drainPerHour, msUntilNoXp, ruinProgress, xpAfterCold } from './campfire3d/neglect';
@@ -79,7 +80,7 @@ const HOURS = DEFAULT_ACTIVE_HOURS;
 const VIEWS = [{ azimuth: 0, polar: 0.84 }, { azimuth: 0, polar: 0.3 }, { azimuth: Math.PI / 2, polar: 1.2 }];
 
 interface Pending { fireId: string; kind: StickKind; stickId: number | null }
-type Panel = null | 'customise' | 'menu' | 'cool';
+type Panel = null | 'customise' | 'menu' | 'cool' | 'todo';
 type Tab = 'size' | 'colour' | 'style' | 'creature' | 'level';
 
 // fixed stars, so the sky does not change between visits
@@ -686,6 +687,29 @@ export default function Campfire3DPreview() {
           </section>
         )}
 
+        {panel === 'todo' && chosen && (() => {
+          const list = todayOf(chosen.todo, clock);
+          const pr = progressOf(chosen.todo, clock);
+          return (
+            <section className="c3-panel" aria-label={`Today's tasks for ${chosen.area.name}`}>
+              <div className="c3-panel-head"><b>Today · {chosen.area.name || 'this fire'}</b><button type="button" className="c3-x" aria-label="Close" onClick={() => setPanel(null)}>×</button></div>
+              <ul className="td-list">
+                {list.tasks.map((text, i) => (
+                  <li key={i} className={`td-row${list.done[i] ? ' done' : ''}`}>
+                    <button type="button" role="checkbox" aria-checked={list.done[i]} aria-label={text.trim() ? `Done: ${text}` : `Task ${i + 1}: write it first`} disabled={text.trim() === ''}
+                      className="td-box" onClick={() => { const was = list.done[i]; patch({ todo: toggleTask(chosen.todo, i, clock) }); if (!was) { play('tap'); if (pr.done + 1 === pr.set && pr.set === 3) setToast({ key: Date.now(), text: 'All 3 done today. Nice.' }); } }}>
+                      <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.500 4.500 4.500L19 7" stroke="currentColor" strokeWidth="3.600" strokeLinecap="round" strokeLinejoin="round" fill="none" /></svg>
+                    </button>
+                    <input className="td-input" value={text} maxLength={MAX_TASK_LENGTH} placeholder={`Task ${i + 1} for ${chosen.area.name || 'this fire'}`} aria-label={`Task ${i + 1}`}
+                      onChange={(e) => patch({ todo: setTask(chosen.todo, i, e.target.value, clock) })} />
+                  </li>
+                ))}
+              </ul>
+              <span className="camp-size-note">{pr.set === 0 ? 'Write up to 3 small tasks. They stay here and come back unticked every day.' : `${pr.done} of ${pr.set} done today. The ticks clear at midnight; the tasks stay.`}</span>
+            </section>
+          );
+        })()}
+
         {panel === 'cool' && chosen && (
           <section className="c3-panel" aria-label={`Cool down ${chosen.area.name}`}>
             <div className="c3-panel-head"><b>Cool down {chosen.area.name || 'this fire'}</b><button type="button" className="c3-x" aria-label="Close" onClick={() => setPanel(null)}>×</button></div>
@@ -824,6 +848,10 @@ export default function Campfire3DPreview() {
               {chosen.frozen
                 ? <button type="button" className="c3-act ice" onClick={() => setFrozen([chosen.area.id], false)}>Unfreeze</button>
                 : <button type="button" className={`c3-act${panel === 'cool' ? ' on' : ''}`} aria-expanded={panel === 'cool'} onClick={() => togglePanel('cool')}>Cool</button>}
+              {(() => { const pr = progressOf(chosen.todo, clock); return (
+                <button type="button" className={`c3-act${panel === 'todo' ? ' on' : ''}`} aria-expanded={panel === 'todo'} aria-label={`Today's tasks, ${pr.done} of ${pr.set || 3} done`} onClick={() => togglePanel('todo')}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.500 4.500 4.500L19 7" stroke="currentColor" strokeWidth="3.200" strokeLinecap="round" strokeLinejoin="round" fill="none" /></svg> {pr.done}/{pr.set || 3}
+                </button>); })()}
               <button type="button" className="c3-act" onClick={() => togglePanel('customise')}>Customise</button>
             </div>
           </div>
