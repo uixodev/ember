@@ -119,14 +119,14 @@ export function buildStick(id: number, kind: StickKind, w: WoodMaterials, seed: 
     const m = barkMat(w, length);
     const face = new THREE.MeshStandardMaterial({ map: w.inner, roughness: 0.85 });
     mats.push(m, face);
-    const half = new THREE.CylinderGeometry(radius, radius, length, 20, 1, true, -Math.PI / 2, Math.PI);
-    add(half, m, [length / 2, radius, 0], [0, 0, -Math.PI / 2]);
-    // the flat, freshly split face, lying on the ground side so the bark faces up
+    // a half-round log lying flat side down: the bark dome on top and a half-circle of rings at each end
+    const half = new THREE.CylinderGeometry(radius, radius, length, 24, 4, true, Math.PI, Math.PI);
+    add(half, m, [length / 2, 0, 0], [0, 0, -Math.PI / 2]);
     const flat = new THREE.PlaneGeometry(length, radius * 2);
-    add(flat, face, [length / 2, 0.005, 0], [-Math.PI / 2, 0, 0]);
+    add(flat, face, [length / 2, 0.004, 0], [Math.PI / 2, 0, 0]);
     for (const x of [0, length]) {
-      const cap = new THREE.CircleGeometry(radius, 20, 0, Math.PI);
-      add(cap, end, [x, 0.005, 0], [0, x === 0 ? -Math.PI / 2 : Math.PI / 2, 0]);
+      const cap = new THREE.CircleGeometry(radius, 24, 0, Math.PI);
+      add(cap, end, [x, 0, 0], [0, x === 0 ? -Math.PI / 2 : Math.PI / 2, 0]);
     }
   } else if (kind === 'log') {
     length = 1.55;
