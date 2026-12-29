@@ -2,7 +2,7 @@
  * Thoughts: short messages that sit beside a fire like speech bubbles. Add one, edit it, delete it.
  * Pure functions, so they can be tested.
  */
-export const LOOKS = ['glass', 'lavender', 'mint', 'sky', 'rose'] as const;
+export const LOOKS = ['glass', 'lavender', 'mint', 'sky', 'rose', 'peach', 'butter', 'lime', 'aqua', 'lilac', 'white', 'plum', 'ocean', 'black'] as const;
 export type Look = (typeof LOOKS)[number];
 /** `pinned` thoughts stay beside the fire no matter what. `dx`/`dy` are where you dragged the bubble, in pixels from its usual spot. */
 export interface Thought { id: string; text: string; at: number; pinned?: boolean; look?: Look; dx?: number; dy?: number }

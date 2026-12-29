@@ -853,3 +853,42 @@ button.c3-line { padding: 0; min-height: 28px; margin: 0; }
 .c3-taskchip .wood-pic { width: 26px; height: 15px; }
 .c3-taskchip .wood-pic + .wood-pic { margin-left: -6px; }
 .c3-taskchip { transition: opacity .2s; }
+
+/* more looks for the thought bubbles */
+.te-looks { flex-wrap: wrap; }
+.te-look.peach { background: #FFD3B0; }
+.c3-bubble.peach { background: #FFD3B0; --bg: #FFD3B0; }
+.te-look.butter { background: #FFF1A8; }
+.c3-bubble.butter { background: #FFF1A8; --bg: #FFF1A8; }
+.te-look.lime { background: #D6F59B; }
+.c3-bubble.lime { background: #D6F59B; --bg: #D6F59B; }
+.te-look.aqua { background: #9BEBEB; }
+.c3-bubble.aqua { background: #9BEBEB; --bg: #9BEBEB; }
+.te-look.lilac { background: #E2B8FF; }
+.c3-bubble.lilac { background: #E2B8FF; --bg: #E2B8FF; }
+.te-look.white { background: #FFFFFF; }
+.c3-bubble.white { background: #FFFFFF; --bg: #FFFFFF; }
+.te-look.plum { background: #5B3A9E; }
+.c3-bubble.plum { background: #5B3A9E; --bg: #5B3A9E; }
+.te-look.ocean { background: #1F5FA8; }
+.c3-bubble.ocean { background: #1F5FA8; --bg: #1F5FA8; }
+.te-look.black { background: #14121F; }
+.c3-bubble.black { background: #14121F; --bg: #14121F; }
+.c3-bubble.peach { color: #1B1856; box-shadow: none; }
+.c3-bubble.peach em { background: #1B1856; color: #fff; }
+.c3-bubble.butter { color: #1B1856; box-shadow: none; }
+.c3-bubble.butter em { background: #1B1856; color: #fff; }
+.c3-bubble.lime { color: #1B1856; box-shadow: none; }
+.c3-bubble.lime em { background: #1B1856; color: #fff; }
+.c3-bubble.aqua { color: #1B1856; box-shadow: none; }
+.c3-bubble.aqua em { background: #1B1856; color: #fff; }
+.c3-bubble.lilac { color: #1B1856; box-shadow: none; }
+.c3-bubble.lilac em { background: #1B1856; color: #fff; }
+.c3-bubble.white { color: #1B1856; box-shadow: none; }
+.c3-bubble.white em { background: #1B1856; color: #fff; }
+.c3-bubble.plum { color: #fff; box-shadow: inset 0 0 0 1.500px rgba(255, 255, 255, .3); }
+.c3-bubble.plum em { background: #fff; color: #1B1856; }
+.c3-bubble.ocean { color: #fff; box-shadow: inset 0 0 0 1.500px rgba(255, 255, 255, .3); }
+.c3-bubble.ocean em { background: #fff; color: #1B1856; }
+.c3-bubble.black { color: #fff; box-shadow: inset 0 0 0 1.500px rgba(255, 255, 255, .3); }
+.c3-bubble.black em { background: #fff; color: #1B1856; }
