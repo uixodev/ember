@@ -86,6 +86,8 @@ export interface WorldOptions {
   onDrop: (fireId: string, kind: StickKind, stickId: number) => void;
   onDrag: (s: DragState) => void;
   onInteract?: () => void;
+  /** The companion was tapped. */
+  onPetTap?: () => void;
   /** A fire was carried to a new spot (move mode). */
   /** A fire was pressed and held without moving: where on the canvas, in pixels. */
   onFireHold?: (id: string, x: number, y: number) => void;
@@ -1126,6 +1128,7 @@ export class CampfireWorld {
     if (Math.hypot(e.clientX - this.down.x, e.clientY - this.down.y) > 8 || performance.now() - this.down.t > 450) return;
     const rect = this.canvas.getBoundingClientRect();
     this.raycaster.setFromCamera(new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1), this.camera);
+    if (this.atmo.petAt(e.clientX - rect.left, e.clientY - rect.top, this.camera, this.width, this.height)) { this.atmo.poke(); this.boost(2500); this.opts.onPetTap?.(); return; }
     const gem = this.raycaster.intersectObjects([...this.gems.values()].filter((g) => g.anim?.kind !== 'collect').map((g) => g.hit), false)[0];
     if (gem) { this.opts.onGemTap?.(gem.object.userData.gemId as string); return; }
     const hit = this.raycaster.intersectObjects([...this.fires.values()].map((f) => f.hit), false)[0];

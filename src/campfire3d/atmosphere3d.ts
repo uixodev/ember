@@ -170,6 +170,20 @@ export class Atmosphere3D {
     return { x: (v.x * 0.5 + 0.5) * width, y: (-v.y * 0.5 + 0.5) * height, inView: v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1, mood: this.companion.mood, target: this.companion.target, walking: this.companion.walking, joy: this.companion.joy };
   }
 
+  /** Is this screen point (in pixels) on the companion? A generous circle round its middle. */
+  petAt(px: number, py: number, camera: THREE.Camera, width: number, height: number): boolean {
+    if (!this.pet || this.petShown < 0.5) return false;
+    const mid = new THREE.Vector3(this.companion.x, 0.4, this.companion.z).project(camera);
+    const top = new THREE.Vector3(this.companion.x, 0.8, this.companion.z).project(camera);
+    if (mid.z >= 1) return false;
+    const x = (mid.x * 0.5 + 0.5) * width, y = (-mid.y * 0.5 + 0.5) * height;
+    const r = Math.max(30, Math.abs(((-top.y * 0.5 + 0.5) * height) - y) * 1.3);
+    return Math.hypot(px - x, py - y) < r;
+  }
+
+  /** A happy jump, as if tickled. */
+  poke(): void { this.companion.joy = Math.max(this.companion.joy, 0.8); }
+
   private dropPet(): void {
     if (!this.pet) return;
     this.scene.remove(this.pet.obj.group);

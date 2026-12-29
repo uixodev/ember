@@ -278,6 +278,17 @@ export default function Campfire3DPreview() {
     return () => window.clearInterval(id);
   }, [speak]);
 
+  // tapping the companion makes it say something
+  const petTapRef = useRef<() => void>(() => undefined);
+  petTapRef.current = () => {
+    const pet = petRef.current;
+    const name = nameOfRef.current(pet?.target ?? null);
+    const lines = ['Hehe, that tickles!', 'Hi there! ✨', 'Boop!', 'I am Cinder, the sparkle keeper.', 'Did you bring wood?', 'Shiny, right?', 'Psst… feed the coldest one first.', 'Look, I can glow!'];
+    if (name) lines.push(`I am heading to ${name}.`);
+    if (pet?.mood === 'sad') lines.push('Could we warm things up a little?');
+    if (pet?.mood === 'happy') lines.push('Everything is so warm today!');
+    speak(lines[Math.floor(Math.random() * lines.length)]);
+  };
   const onFrame = useCallback((labels: LabelPos[], pet?: typeof petRef.current) => {
     petRef.current = pet ?? null;
     const sb = sayEl.current;
@@ -347,6 +358,7 @@ export default function Campfire3DPreview() {
       const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
       const world = new CampfireWorld(canvas, {
         onFrame,
+        onPetTap: () => petTapRef.current(),
         onSelectFire: (id) => { setRevealed(id); if (id) { setSel(id); setPop({ id, key: Date.now(), up: false }); if (burningCountRef.current(id) > 0) setPanel('burning'); } },
         onDrag: (s) => setDrag(s.dragging ? s : null),
         onDrop: (fireId, kind, stickId) => {
