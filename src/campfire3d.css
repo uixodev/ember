@@ -848,3 +848,7 @@ button.c3-line { padding: 0; min-height: 28px; margin: 0; }
 .c3-act-icon { position: relative; gap: 4px; }
 .c3-act-n { font: 800 12px/1 var(--font); }
 .c3-act-icon:has(.c3-act-n) { padding: 0 12px; }
+/* the task chip sits below the fire, so the flames stay clear */
+.c3-taskchip { min-height: 26px; padding: 0 9px; opacity: .92; }
+.c3-taskchip .wood-pic { width: 26px; height: 15px; }
+.c3-taskchip .wood-pic + .wood-pic { margin-left: -6px; }
