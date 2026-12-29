@@ -869,8 +869,8 @@ export default function Campfire3DPreview() {
                 ? <button type="button" className="c3-act ice" onClick={() => setFrozen([chosen.area.id], false)}>Unfreeze</button>
                 : <button type="button" className={`c3-act${panel === 'cool' ? ' on' : ''}`} aria-expanded={panel === 'cool'} onClick={() => togglePanel('cool')}>Cool</button>}
               {(chosen.burning?.length ?? 0) > 0 && (
-                <button type="button" className={`c3-act${panel === 'burning' ? ' on' : ''}`} aria-expanded={panel === 'burning'} aria-label={`${chosen.burning!.length} tasks burning`} onClick={() => togglePanel('burning')}>
-                  {chosen.burning!.slice(-3).map((t) => <WoodPic key={t.id} kind={t.kind} icons={icons} />)}
+                <button type="button" className={`c3-act burn-count${panel === 'burning' ? ' on' : ''}`} aria-expanded={panel === 'burning'} aria-label={`${chosen.burning!.length} tasks burning`} onClick={() => togglePanel('burning')}>
+                  {chosen.burning!.length}
                 </button>
               )}
               <button type="button" className="c3-act" onClick={() => togglePanel('customise')}>Customise</button>
