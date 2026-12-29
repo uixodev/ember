@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_BURNING, addBurning, burningFrom, byDeadline, dueText, finishBurning, sinceText } from './burning';
+import { MAX_BURNING, addAsh, addBurning, ashFrom, burningFrom, newestFirst, relightAsh, byDeadline, dueText, finishBurning, sinceText } from './burning';
 
 const b = (id: string) => ({ id, kind: 'log' as const, note: id, at: 1 });
 
@@ -48,4 +48,26 @@ describe('deadlines', () => {
     const t = (id: string, due?: string) => ({ task: { id, kind: 'log' as const, note: id, at: 1, due } });
     expect(byDeadline([t('n1'), t('late', '2026-05-01'), t('soon', '2026-04-01'), t('n2')]).map((x) => x.task.id)).toEqual(['soon', 'late', 'n1', 'n2']);
   });
+});
+
+describe('ash', () => {
+  const task = { id: 'a', kind: 'log' as const, note: 'Write', at: 100 };
+  it('keeps finished tasks, newest last, and caps them', () => {
+    let list = addAsh(undefined, task, 200);
+    expect(list).toEqual([{ id: 'a', kind: 'log', note: 'Write', at: 100, doneAt: 200 }]);
+    for (let i = 0; i < 250; i++) list = addAsh(list, { ...task, id: `x${i}` }, 300 + i);
+    expect(list.length).toBe(200);
+    expect(list[list.length - 1].id).toBe('x249');
+  });
+  it('reads it back and drops rubbish', () => {
+    expect(ashFrom([{ id: 'a', kind: 'log', note: 'n', at: 5, doneAt: 9 }, { id: 'a', kind: 'log' }, { id: 'b', kind: 'nope' }, 7])).toEqual([{ id: 'a', kind: 'log', note: 'n', at: 5, doneAt: 9 }]);
+    expect(ashFrom('x')).toBeUndefined();
+  });
+  it('lights a task again', () => {
+    const list = addAsh(undefined, task, 200);
+    const { rest, task: t } = relightAsh(list, 'a');
+    expect(t?.note).toBe('Write'); expect(rest).toBeUndefined();
+    expect(relightAsh(list, 'zzz').task).toBeNull();
+  });
+  it('sorts newest first', () => { expect(newestFirst([{ doneAt: 1 }, { doneAt: 3 }, { doneAt: 2 }]).map((x) => x.doneAt)).toEqual([3, 2, 1]); });
 });

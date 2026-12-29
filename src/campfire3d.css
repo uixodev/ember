@@ -706,3 +706,8 @@ button.c3-line { padding: 0; min-height: 28px; margin: 0; }
 .bn-title { display: grid; gap: 3px; border: 0; background: none; color: inherit; font: inherit; text-align: left; padding: 0; cursor: pointer; min-width: 0; }
 .bn-title b { font: 700 15px/1.25 var(--font); overflow-wrap: anywhere; }
 .bn-edit-hint { font: 650 12px/1 var(--font); color: #fff; opacity: .6; text-decoration: underline; }
+.bn-tabs { margin: 0 0 10px; }
+.bn-ash { max-height: 42vh; overflow-y: auto; }
+.ash-row .tk-main { cursor: default; }
+.ash-again { flex: none; min-height: 44px; padding: 0 12px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .14); color: #fff; font: 650 13px/1 var(--font); cursor: pointer; }
+.ash-row .wood-pic { filter: brightness(1.2) grayscale(.6); opacity: .8; }

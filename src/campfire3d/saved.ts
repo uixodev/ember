@@ -1,4 +1,4 @@
-import { burningFrom, type Burning } from './burning';
+import { ashFrom, burningFrom, type Ashed, type Burning } from './burning';
 import type { Area } from '../model/types';
 import { CREATURE_IDS, type CreatureId } from './creatures';
 import { MAX_HEAT, SIZE_RATE } from './cooling';
@@ -33,6 +33,8 @@ export interface Fire {
   pos?: { x: number; z: number };
   /** Tasks in progress: the wood you fed with "in progress" ticked, still burning in the fire until you tick it done. */
   burning?: Burning[];
+  /** Tasks that have burned down: the fire's history of what you finished. */
+  ash?: Ashed[];
 }
 
 export interface Saved { fires: Fire[]; events: LogEvent[]; collection: Collection; /** Gems still lying on the ground, waiting to be picked up. */ ground: GroundGem[] }
@@ -68,6 +70,7 @@ function fireFrom(raw: unknown): Fire | null {
     size, color, style, creature,
     main: r.main === true ? true : undefined,
     burning: burningFrom(r.burning),
+    ash: ashFrom(r.ash),
     pos: p && typeof p.x === 'number' && typeof p.z === 'number' ? { x: num(p.x, -40, 40, 0), z: num(p.z, -40, 40, 0) } : undefined,
   };
 }

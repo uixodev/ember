@@ -75,3 +75,36 @@ export function byDeadline<T extends { task: Burning }>(items: T[]): T[] {
     return a.i - b.i;
   }).map((o) => o.it);
 }
+
+/** A task that has burned down: kept as the fire's history. `at` is when it was lit, `doneAt` when it was ticked done. */
+export interface Ashed { id: string; kind: StickKind; note: string; at: number; doneAt: number }
+export const MAX_ASH = 200;
+
+export function ashFrom(raw: unknown): Ashed[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const out: Ashed[] = [];
+  for (const b of raw) {
+    if (!b || typeof b !== 'object') continue;
+    const r = b as Record<string, unknown>;
+    if (typeof r.id !== 'string' || !r.id || out.some((o) => o.id === r.id)) continue;
+    if (!STICK_KINDS.includes(r.kind as StickKind)) continue;
+    const at = typeof r.at === 'number' && r.at > 0 ? r.at : 0;
+    out.push({ id: r.id, kind: r.kind as StickKind, note: typeof r.note === 'string' ? r.note.slice(0, 160) : '', at, doneAt: typeof r.doneAt === 'number' && r.doneAt > 0 ? r.doneAt : at });
+  }
+  return out.length ? out.slice(-MAX_ASH) : undefined;
+}
+
+/** A finished task goes to the ash. Past the limit the oldest ash is swept away. */
+export function addAsh(list: Ashed[] | undefined, b: Burning, doneAt: number): Ashed[] {
+  return [...(list ?? []), { id: b.id, kind: b.kind, note: b.note, at: b.at, doneAt }].slice(-MAX_ASH);
+}
+
+/** Take a task out of the ash to light it again. */
+export function relightAsh(list: Ashed[] | undefined, id: string): { rest: Ashed[] | undefined; task: Ashed | null } {
+  const task = list?.find((a) => a.id === id) ?? null;
+  const rest = (list ?? []).filter((a) => a.id !== id);
+  return { rest: rest.length ? rest : undefined, task };
+}
+
+/** Ash, newest first. */
+export const newestFirst = <T extends { doneAt: number }>(list: T[]): T[] => [...list].sort((a, b) => b.doneAt - a.doneAt);

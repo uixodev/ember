@@ -13,7 +13,7 @@ import { TIERS, WOOD_XP, levelOfXp, progressInLevel, tierOfLevel, xpMultiplier, 
 import { CollectionScreen } from './campfire3d/CollectionScreen';
 import { RankingScreen } from './campfire3d/RankingScreen';
 import { TasksScreen } from './campfire3d/TasksScreen';
-import { addBurning, finishBurning } from './campfire3d/burning';
+import { addAsh, addBurning, finishBurning, relightAsh } from './campfire3d/burning';
 import { BurningPanel, WoodPic } from './campfire3d/BurningPanel';
 import { Gem } from './campfire3d/Gem';
 import { RARITIES, addGem, emptyCollection, recordFeed, rollGem, type Collection, type GemDrop } from './campfire3d/collection';
@@ -388,13 +388,23 @@ export default function Campfire3DPreview() {
   const updateTask = (fireId: string, taskId: string, patch: { note: string; due: string | undefined }) =>
     setFires((all) => all.map((f) => (f.area.id !== fireId ? f : { ...f, burning: f.burning?.map((b) => { if (b.id !== taskId) return b; const { due: _old, ...rest } = b; return { ...rest, note: patch.note, ...(patch.due ? { due: patch.due } : {}) }; }) })));
 
+  // take a task out of the ash and put its wood back in the fire
+  const relightTask = (fireId: string, id: string) => {
+    const f = shown.find((x) => x.area.id === fireId);
+    const { rest, task } = relightAsh(f?.ash, id);
+    if (!f || !task) return;
+    play('ignite');
+    setFires((all) => all.map((x) => (x.area.id === fireId ? { ...x, ash: rest, burning: addBurning(x.burning, { id: task.id, kind: task.kind, note: task.note, at: Date.now() }) } : x)));
+    setToast({ key: Date.now(), text: 'Back in the fire' });
+  };
+
   // Tick a task done: now the wood really burns up, and the fire gets everything the feeding is worth.
   const finishTask = (fireId: string, taskId: string) => {
     const fire = shown.find((f) => f.area.id === fireId);
     const { rest, done } = finishBurning(fire?.burning, taskId);
     if (!fire || !done) return;
     if (fire.frozen) { play('error'); setToast({ key: Date.now(), text: 'This fire is frozen. Unfreeze it to finish the task.' }); return; }
-    setFires((all) => all.map((f) => (f.area.id === fireId ? { ...f, burning: rest } : f)));
+    setFires((all) => all.map((f) => (f.area.id === fireId ? { ...f, burning: rest, ash: addAsh(f.ash, done, Date.now()) } : f)));
     applyFeed(fire, done.kind, done.note, STICKS[done.kind].minutes);
   };
 
@@ -736,7 +746,7 @@ export default function Campfire3DPreview() {
         )}
 
         {panel === 'burning' && chosen && (
-          <BurningPanel onChange={(id, patch) => updateTask(chosen.area.id, id, patch)} icons={icons} fireName={chosen.area.name} tasks={chosen.burning ?? []} now={clock.getTime()} onClose={() => setPanel(null)} onDone={(id) => finishTask(chosen.area.id, id)} onReorder={(ids) => setFires((all) => all.map((f) => (f.area.id !== chosen.area.id ? f : { ...f, burning: ids.map((id) => f.burning?.find((b) => b.id === id)).filter((b): b is NonNullable<typeof b> => !!b) })))} />
+          <BurningPanel fireId={chosen.area.id} swatch={PALETTES[chosen.color].swatch} ash={chosen.ash ?? []} onRelight={(id) => relightTask(chosen.area.id, id)} onChange={(id, patch) => updateTask(chosen.area.id, id, patch)} icons={icons} fireName={chosen.area.name} tasks={chosen.burning ?? []} now={clock.getTime()} onClose={() => setPanel(null)} onDone={(id) => finishTask(chosen.area.id, id)} onReorder={(ids) => setFires((all) => all.map((f) => (f.area.id !== chosen.area.id ? f : { ...f, burning: ids.map((id) => f.burning?.find((b) => b.id === id)).filter((b): b is NonNullable<typeof b> => !!b) })))} />
         )}
 
         {panel === 'cool' && chosen && (
@@ -937,7 +947,8 @@ export default function Campfire3DPreview() {
       )}
       {tasksOpen && (
         <TasksScreen
-          now={clock.getTime()} icons={icons}
+          now={clock.getTime()} icons={icons} onRelight={relightTask}
+          ashRows={shown.flatMap((f) => (f.ash ?? []).map((item) => ({ fireId: f.area.id, fireName: f.area.name, swatch: PALETTES[f.color].swatch, item })))}
           rows={shown.flatMap((f) => (f.burning ?? []).map((task) => ({ fireId: f.area.id, fireName: f.area.name, swatch: PALETTES[f.color].swatch, frozen: f.frozen, task })))}
           onDone={(fireId, id) => finishTask(fireId, id)} onChange={updateTask}
           onOpen={(id) => { setTasksOpen(false); setSel(id); setFocusId(id); setPanel('burning'); }}

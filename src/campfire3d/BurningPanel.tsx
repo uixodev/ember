@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react';
-import { daysLeft, dueText, sinceText, type Burning } from './burning';
+import { daysLeft, dueText, sinceText, type Ashed, type Burning } from './burning';
+import { AshList } from './AshList';
+import { Segmented } from '../components/ui/Tabs';
 import { TaskEditor } from './TaskEditor';
 import { dayKeyOf } from './calendar';
 import { STICKS, type StickKind } from './sticks';
@@ -10,12 +12,13 @@ export function WoodPic({ kind, icons }: { kind: StickKind; icons: Partial<Recor
   return icons[kind] ? <img className="wood-pic" src={icons[kind]} alt="" draggable={false} /> : <i className="wood-pic wood-pic-fallback" />;
 }
 
-export function BurningPanel({ icons, fireName, tasks, now, onDone, onReorder, onChange, onClose }: { icons: Partial<Record<StickKind, string>>; fireName: string; tasks: Burning[]; now: number; onDone: (id: string) => void; onReorder: (ids: string[]) => void; onChange: (id: string, patch: { note: string; due: string | undefined }) => void; onClose: () => void }) {
+export function BurningPanel({ icons, fireName, tasks, now, onDone, onReorder, ash, fireId, swatch, onRelight, onChange, onClose }: { icons: Partial<Record<StickKind, string>>; fireName: string; fireId: string; swatch: string; ash: Ashed[]; onRelight: (id: string) => void; tasks: Burning[]; now: number; onDone: (id: string) => void; onReorder: (ids: string[]) => void; onChange: (id: string, patch: { note: string; due: string | undefined }) => void; onClose: () => void }) {
   const [order, setOrder] = useState<string[] | null>(null); // the order while a row is being dragged
   const [dragId, setDragId] = useState<string | null>(null);
   const list = useRef<HTMLUListElement>(null);
   const today = dayKeyOf(now);
   const [editing, setEditing] = useState<string | null>(null);
+  const [tab, setTab] = useState<'burning' | 'ash'>('burning');
   // fold the list away to see the fire behind it; the choice is remembered
   const [folded, setFolded] = useState(() => { try { return window.localStorage.getItem('ember:burn-folded') === '1'; } catch { return false; } });
   const fold = (v: boolean) => { setFolded(v); try { window.localStorage.setItem('ember:burn-folded', v ? '1' : '0'); } catch { /* not remembered */ } };
@@ -57,7 +60,12 @@ export function BurningPanel({ icons, fireName, tasks, now, onDone, onReorder, o
         </button>
         <button type="button" className="c3-x" aria-label="Close" onClick={onClose}>×</button>
       </div>
-      {folded ? null : tasks.length === 0 ? (
+      {!folded && (ash.length > 0 || tab === 'ash') && (
+        <div className="bn-tabs"><Segmented value={tab} onChange={setTab} options={[{ value: 'burning', label: `Burning · ${tasks.length}` }, { value: 'ash', label: `Ash · ${ash.length}` }]} /></div>
+      )}
+      {folded ? null : tab === 'ash' ? (
+        <div className="bn-ash"><AshList items={ash.map((item) => ({ fireId, fireName, swatch, item }))} icons={icons} now={now} showFire={false} onRelight={(_f, id) => onRelight(id)} /></div>
+      ) : tasks.length === 0 ? (
         <span className="camp-size-note">Nothing is burning here. When you feed this fire, choose “In progress”: the wood stays in the fire until you tick the task done.</span>
       ) : (
         <ul className="bn-list" ref={list}>
@@ -79,7 +87,7 @@ export function BurningPanel({ icons, fireName, tasks, now, onDone, onReorder, o
           ))}
         </ul>
       )}
-      {!folded && tasks.length > 0 && <span className="camp-size-note">Tick the box when it is done: the log burns up and the fire gets its heat and XP. Tap a task to edit it, drag the dots to reorder.</span>}
+      {!folded && tab === 'burning' && tasks.length > 0 && <span className="camp-size-note">Tick the box when it is done: the log burns up and the fire gets its heat and XP. Tap a task to edit it, drag the dots to reorder.</span>}
       {editing && byId.get(editing) && <TaskEditor task={byId.get(editing)!} fireName={fireName} now={now} onSave={(patch) => { onChange(editing, patch); setEditing(null); }} onClose={() => setEditing(null)} />}
     </section>
   );

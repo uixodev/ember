@@ -5,12 +5,15 @@ import { dayKeyOf, monthGrid, shiftMonth } from './calendar';
 import { STICKS, type StickKind } from './sticks';
 import { WoodPic } from './BurningPanel';
 import { TaskEditor } from './TaskEditor';
+import { AshList, type AshItem } from './AshList';
 
 export interface TaskRow { fireId: string; fireName: string; swatch: string; frozen?: boolean; task: Burning }
 
 /** Every task in progress, from every fire: as a list, or on a calendar by deadline. */
-export function TasksScreen({ rows, icons, now, onDone, onChange, onOpen, onClose }: {
+export function TasksScreen({ rows, ashRows, onRelight, icons, now, onDone, onChange, onOpen, onClose }: {
   rows: TaskRow[];
+  ashRows: AshItem[];
+  onRelight: (fireId: string, id: string) => void;
   icons: Partial<Record<StickKind, string>>;
   now: number;
   onDone: (fireId: string, id: string) => void;
@@ -18,7 +21,7 @@ export function TasksScreen({ rows, icons, now, onDone, onChange, onOpen, onClos
   onOpen: (fireId: string) => void;
   onClose: () => void;
 }) {
-  const [view, setView] = useState<'list' | 'calendar'>('list');
+  const [view, setView] = useState<'list' | 'calendar' | 'ash'>('list');
   const [fire, setFire] = useState<string | null>(null);
   const [month, setMonth] = useState(() => ({ year: new Date(now).getFullYear(), month: new Date(now).getMonth() }));
   const [picked, setPicked] = useState<string | null>(null);
@@ -30,7 +33,7 @@ export function TasksScreen({ rows, icons, now, onDone, onChange, onOpen, onClos
   }, [onClose]);
 
   const today = dayKeyOf(now);
-  const fires = [...new Map(rows.map((r) => [r.fireId, r])).values()];
+  const fires = [...new Map([...rows, ...ashRows].map((r) => [r.fireId, r])).values()];
   const mine = rows.filter((r) => fire === null || r.fireId === fire);
   const perDay = useMemo(() => { const m = new Map<string, TaskRow[]>(); for (const r of mine) if (r.task.due) { const l = m.get(r.task.due); if (l) l.push(r); else m.set(r.task.due, [r]); } return m; }, [mine]);
 
@@ -75,11 +78,11 @@ export function TasksScreen({ rows, icons, now, onDone, onChange, onOpen, onClos
         </div>
         <button type="button" className="c3-x cl-x" aria-label="Close the tasks" onClick={onClose}>×</button>
       </header>
-      {rows.length === 0 ? (
+      {rows.length === 0 && ashRows.length === 0 ? (
         <div className="cl-body"><p className="cl-note">No tasks yet. Feed a fire and choose “In progress”: the wood stays in the fire and the task shows up here.</p></div>
       ) : (
         <>
-          <div className="cl-tabs"><Segmented value={view} onChange={(v) => { setView(v); setPicked(null); }} options={[{ value: 'list', label: 'List' }, { value: 'calendar', label: 'Calendar' }]} /></div>
+          <div className="cl-tabs"><Segmented value={view} onChange={(v) => { setView(v); setPicked(null); }} options={[{ value: 'list', label: 'List' }, { value: 'calendar', label: 'Calendar' }, { value: 'ash', label: `Ash · ${ashRows.length}` }]} /></div>
           {fires.length > 1 && (
             <div className="tk-filter" role="radiogroup" aria-label="Show tasks of">
               <button type="button" role="radio" aria-checked={fire === null} className={`tk-chip${fire === null ? ' on' : ''}`} onClick={() => setFire(null)}>All</button>
@@ -91,7 +94,9 @@ export function TasksScreen({ rows, icons, now, onDone, onChange, onOpen, onClos
             </div>
           )}
           <div className="cl-body">
-            {view === 'list' ? (
+            {view === 'ash' ? (
+              <AshList items={ashRows.filter((r) => fire === null || r.fireId === fire)} icons={icons} now={now} showFire onRelight={onRelight} />
+            ) : view === 'list' ? (
               groups.map((g) => (
                 <section key={g.label} className="tk-group" aria-label={g.label}>
                   <h3 className={g.label === 'Overdue' ? 'late' : ''}>{g.label}</h3>
