@@ -894,3 +894,9 @@ button.c3-line { padding: 0; min-height: 28px; margin: 0; }
 .c3-bubble.black em { background: #fff; color: #1B1856; }
 .c3-bubble span { text-wrap: balance; }
 .c3-bubble.pinned { width: 150px; }
+
+/* one scroll area per panel: the panel scrolls, the style grid does not trap the finger */
+.c3-picks { max-height: none; overflow: visible; }
+.c3-panel { touch-action: pan-y; -webkit-overflow-scrolling: touch; overflow-y: auto; }
+.c3-pick { touch-action: pan-y; }
+@media (max-width: 799px) { .c3-panel { max-height: 62dvh; } }
