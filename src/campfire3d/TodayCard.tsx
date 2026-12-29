@@ -6,7 +6,10 @@ export function TodayCard({ goals, now, onTick, onOpenGoals }: { goals: Goal[]; 
   const [open, setOpen] = useState(() => { try { const v = window.localStorage.getItem('ember:todaycard'); return v ? v === 'open' : window.matchMedia('(min-width: 900px)').matches; } catch { return false; } });
   const flip = () => setOpen((o) => { const n = !o; try { window.localStorage.setItem('ember:todaycard', n ? 'open' : 'closed'); } catch { /* it just will not be remembered */ } return n; });
   const live = goals.filter((g) => !g.reached && todayOf(g.todo, now).tasks.some((t) => t.trim() !== ''));
-  if (live.length === 0) return null;
+  if (live.length === 0) {
+    // nothing set yet: show the way in
+    return <button type="button" className="tc tc-add" onClick={onOpenGoals}><span className="tc-tick" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="4" strokeLinecap="round" fill="none" /></svg></span><b>Add today's tasks</b></button>;
+  }
   const pr = goalProgress(live, now);
   const all = pr.set > 0 && pr.done === pr.set;
   return (

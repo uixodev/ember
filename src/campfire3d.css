@@ -629,3 +629,8 @@ button.c3-line { padding: 0; min-height: 28px; margin: 0; }
 @keyframes tc-pop { 0% { transform: scale(.6); } 60% { transform: scale(1.18); } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .tc-task.done .tc-box { animation: none; } }
 @media (min-width: 900px) { .tc { top: 108px; left: 28px; } }
+.tc-add { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px 0 10px; border: 0; color: #fff; font: 750 14px/1 var(--font); cursor: pointer; width: auto; }
+.tc-add b { font-weight: 750; }
+.c3-taskchip { position: absolute; left: 0; top: 0; z-index: 3; display: inline-flex; align-items: center; gap: 5px; min-height: 30px; padding: 0 11px; border: 0; border-radius: 999px; background: rgba(36, 31, 110, .9); color: #fff; font: 750 13px/1 var(--font); cursor: pointer; touch-action: manipulation; will-change: transform; }
+.c3-taskchip::before { content: ''; position: absolute; inset: -8px -4px; }
+.c3-taskchip.done { background: #fff; color: #2F2A8F; }

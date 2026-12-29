@@ -48,6 +48,8 @@ export interface LabelPos {
   id: string; x: number; y: number; depth: number; visible: boolean;
   /** Screen point straight above the middle of the fire, for things that float over it. */
   ax: number; ay: number;
+  /** In front of the camera, whether or not its name is showing. */
+  inView: boolean;
 }
 export interface CameraView { azimuth: number; polar: number; distance?: number }
 
@@ -1598,7 +1600,7 @@ export class CampfireWorld {
       v.project(this.camera);
       const wanted = this.showAll || this.selected === f.id || this.hover === f.id;
       const top = new THREE.Vector3(f.pos.x, (2.05 + (f.tier >= 7 ? 0.55 : 0)) * f.scale, f.pos.z).project(this.camera);
-      out.push({ id: f.id, ax: (top.x * 0.5 + 0.5) * this.width, ay: (-top.y * 0.5 + 0.5) * this.height, x: (v.x * 0.5 + 0.5) * this.width, y: (-v.y * 0.5 + 0.5) * this.height, depth: Math.max(0, Math.min(1, (dist - this.baseDistance * 0.45) / (this.baseDistance * 1.0))), visible: v.z < 1 && wanted });
+      out.push({ id: f.id, ax: (top.x * 0.5 + 0.5) * this.width, ay: (-top.y * 0.5 + 0.5) * this.height, x: (v.x * 0.5 + 0.5) * this.width, y: (-v.y * 0.5 + 0.5) * this.height, depth: Math.max(0, Math.min(1, (dist - this.baseDistance * 0.45) / (this.baseDistance * 1.0))), visible: v.z < 1 && wanted, inView: v.z < 1 });
     }
     this.opts.onFrame(out);
   }

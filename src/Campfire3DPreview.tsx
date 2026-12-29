@@ -216,7 +216,14 @@ export default function Campfire3DPreview() {
   }, []);
 
   // the level shield floats over the fire it belongs to
+  const chipEls = useRef(new Map<string, HTMLElement>());
   const onFrame = useCallback((labels: LabelPos[]) => {
+    // the task chips stay over their fires
+    for (const l of labels) {
+      const c = chipEls.current.get(l.id);
+      if (!c) continue;
+      if (l.inView && l.ax > -20 && l.ax < window.innerWidth + 20) { c.style.transform = `translate(${l.ax.toFixed(1)}px, ${l.ay.toFixed(1)}px) translate(-50%, 4px)`; c.style.opacity = ''; c.style.pointerEvents = ''; } else { c.style.opacity = '0'; c.style.pointerEvents = 'none'; }
+    }
     const el = popEl.current;
     if (!el || !popId.current) return;
     const l = labels.find((x) => x.id === popId.current);
@@ -634,6 +641,11 @@ export default function Campfire3DPreview() {
       {moving && !drag && !panel && <div className="c3-hint" aria-hidden="true">Drag a fire to move it</div>}
       {hint && fires.length > 0 && !moving && !drag && !panel && <div className="c3-hint" aria-hidden="true">Drag wood from the dock onto a fire</div>}
 
+      {!placingId && !drag && shown.map((f) => { const pr = goalProgress(f.goals, clock); if (pr.set === 0) return null; const done = pr.done === pr.set; return (
+        <button key={f.area.id} type="button" ref={(el) => { if (el) chipEls.current.set(f.area.id, el); else chipEls.current.delete(f.area.id); }} className={`c3-taskchip${done ? ' done' : ''}`} style={{ opacity: 0 }}
+          aria-label={`${f.area.name || 'Fire'}: ${pr.done} of ${pr.set} tasks done today. Open goals`} onClick={() => { setSel(f.area.id); setPanel('todo'); }}>
+          <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.500 4.500 4.500L19 7" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" fill="none" /></svg> {pr.done}/{pr.set}
+        </button>); })}
       {chosen && panel !== 'todo' && !placingId && !drag && <TodayCard goals={chosen.goals ?? []} now={clock} onTick={(goalId, i) => tickTask(chosen.area.id, goalId, i)} onOpenGoals={() => setPanel('todo')} />}
       <div className="c3-bottom" ref={bottomRef}>
         {panel === 'customise' && chosen && (
