@@ -31,7 +31,7 @@ export function FeedSheet({ area, hours, kind = 'spark', prefill = '', prefillMi
   simple?: boolean;
   /** Ask whether the task is still in progress (the wood stays burning in the fire) or already done. */
   track?: boolean;
-  onConfirm: (entry: FeedEntry & { note: string; inProgress?: boolean }, saveAsTemplate: boolean) => void;
+  onConfirm: (entry: FeedEntry & { note: string; inProgress?: boolean; due?: string }, saveAsTemplate: boolean) => void;
   onClose: () => void;
 }) {
   const big = kind === 'big';
@@ -41,6 +41,7 @@ export function FeedSheet({ area, hours, kind = 'spark', prefill = '', prefillMi
   const [next, setNext] = useState<NextChoice>({ kind: 'auto' });
   const [save, setSave] = useState(false);
   const [inProgress, setInProgress] = useState(true);
+  const [due, setDue] = useState('');
   const now = useMemo(() => Date.now(), []);
 
   const trimmed = note.trim();
@@ -61,7 +62,7 @@ export function FeedSheet({ area, hours, kind = 'spark', prefill = '', prefillMi
         className="sheet-form"
         onSubmit={(e) => {
           e.preventDefault();
-          if (canSubmit) onConfirm({ note: trimmed, minutes: mins, effort, nextAt, ...(track ? { inProgress } : {}) }, save && isNew);
+          if (canSubmit) onConfirm({ note: trimmed, minutes: mins, effort, nextAt, ...(track ? { inProgress, ...(inProgress && due ? { due } : {}) } : {}) }, save && isNew);
         }}
       >
         <div className="sheet-body">
@@ -99,6 +100,12 @@ export function FeedSheet({ area, hours, kind = 'spark', prefill = '', prefillMi
               <span className="feed-st-box" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7" stroke="currentColor" strokeWidth="3.600" strokeLinecap="round" strokeLinejoin="round" fill="none" /></svg></span><span><b>Done already</b><small>The wood burns up right away.</small></span>
             </button>
           </div>
+        )}
+        {track && inProgress && (
+          <label className="feed-due">
+            <span>Deadline <small>(optional)</small></span>
+            <input type="date" value={due} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setDue(e.target.value)} />
+          </label>
         )}
         {isNew && (
           <label className="feed-check">

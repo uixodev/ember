@@ -4,7 +4,11 @@
  */
 import { STICK_KINDS, type StickKind } from './sticks';
 
-export interface Burning { id: string; kind: StickKind; note: string; at: number }
+/** `due` is a deadline day, YYYY-MM-DD in local time. */
+export interface Burning { id: string; kind: StickKind; note: string; at: number; due?: string }
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+export const isDay = (v: unknown): v is string => typeof v === 'string' && DAY.test(v) && !Number.isNaN(Date.parse(`${v}T12:00`));
 
 export const MAX_BURNING = 8;
 /** Logs drawn in the fire at most. */
@@ -18,7 +22,7 @@ export function burningFrom(raw: unknown): Burning[] | undefined {
     const r = b as Record<string, unknown>;
     if (typeof r.id !== 'string' || !r.id || out.some((o) => o.id === r.id)) continue;
     if (!STICK_KINDS.includes(r.kind as StickKind)) continue;
-    out.push({ id: r.id, kind: r.kind as StickKind, note: typeof r.note === 'string' ? r.note.slice(0, 160) : '', at: typeof r.at === 'number' && r.at > 0 ? r.at : 0 });
+    out.push({ id: r.id, kind: r.kind as StickKind, note: typeof r.note === 'string' ? r.note.slice(0, 160) : '', at: typeof r.at === 'number' && r.at > 0 ? r.at : 0, ...(isDay(r.due) ? { due: r.due } : {}) });
     if (out.length >= MAX_BURNING) break;
   }
   return out.length ? out : undefined;
@@ -43,4 +47,31 @@ export function sinceText(at: number, now: number): string {
   const h = Math.round(m / 60);
   if (h < 36) return `${h} h`;
   return `${Math.round(h / 24)} days`;
+}
+
+const dayNumber = (key: string): number => { const [y, m, d] = key.split('-').map(Number); return Math.round(Date.UTC(y, m - 1, d) / 86_400_000); };
+
+/** Days from `today` to the deadline: negative when it has passed. */
+export function daysLeft(due: string, today: string): number { return dayNumber(due) - dayNumber(today); }
+
+/** A short phrase for a deadline: "Overdue 2 days", "Today", "Tomorrow", "In 3 days" or the date. */
+export function dueText(due: string, today: string): string {
+  const n = daysLeft(due, today);
+  if (n < -1) return `Overdue ${-n} days`;
+  if (n === -1) return 'Overdue 1 day';
+  if (n === 0) return 'Today';
+  if (n === 1) return 'Tomorrow';
+  if (n <= 6) return `In ${n} days`;
+  return new Date(`${due}T12:00`).toLocaleDateString('en', { month: 'short', day: 'numeric' });
+}
+
+/** Tasks with the nearest deadline first, the ones without a deadline last (in the order they were added). */
+export function byDeadline<T extends { task: Burning }>(items: T[]): T[] {
+  return items.map((it, i) => ({ it, i })).sort((a, b) => {
+    const x = a.it.task.due, y = b.it.task.due;
+    if (x && y) return x < y ? -1 : x > y ? 1 : a.i - b.i;
+    if (x) return -1;
+    if (y) return 1;
+    return a.i - b.i;
+  }).map((o) => o.it);
 }

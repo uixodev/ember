@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { sinceText, type Burning } from './burning';
+import { daysLeft, dueText, isDay, sinceText, type Burning } from './burning';
+import { dayKeyOf } from './calendar';
 import { STICKS, type StickKind } from './sticks';
 
 /** The tasks burning in one fire. Tick one when you have finished it. */
@@ -8,10 +9,11 @@ export function WoodPic({ kind, icons }: { kind: StickKind; icons: Partial<Recor
   return icons[kind] ? <img className="wood-pic" src={icons[kind]} alt="" draggable={false} /> : <i className="wood-pic wood-pic-fallback" />;
 }
 
-export function BurningPanel({ icons, fireName, tasks, now, onDone, onReorder, onEdit, onClose }: { icons: Partial<Record<StickKind, string>>; fireName: string; tasks: Burning[]; now: number; onDone: (id: string) => void; onReorder: (ids: string[]) => void; onEdit: (id: string, note: string) => void; onClose: () => void }) {
+export function BurningPanel({ icons, fireName, tasks, now, onDone, onReorder, onEdit, onDue, onClose }: { icons: Partial<Record<StickKind, string>>; fireName: string; tasks: Burning[]; now: number; onDone: (id: string) => void; onReorder: (ids: string[]) => void; onEdit: (id: string, note: string) => void; onDue: (id: string, due: string | undefined) => void; onClose: () => void }) {
   const [order, setOrder] = useState<string[] | null>(null); // the order while a row is being dragged
   const [dragId, setDragId] = useState<string | null>(null);
   const list = useRef<HTMLUListElement>(null);
+  const today = dayKeyOf(now);
   const [editing, setEditing] = useState<string | null>(null);
   // fold the list away to see the fire behind it; the choice is remembered
   const [folded, setFolded] = useState(() => { try { return window.localStorage.getItem('ember:burn-folded') === '1'; } catch { return false; } });
@@ -71,7 +73,12 @@ export function BurningPanel({ icons, fireName, tasks, now, onDone, onReorder, o
                     onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.currentTarget.value = t.note; e.currentTarget.blur(); } }} />
                 ) : (
                   <b role="button" tabIndex={0} className="bn-title" title="Tap to edit" onClick={() => setEditing(t.id)} onKeyDown={(e) => { if (e.key === 'Enter') setEditing(t.id); }}>{t.note || 'No description'}</b>
-                )}<small>{STICKS[t.kind].name} · in the fire for {sinceText(t.at, now)} · done adds +{STICKS[t.kind].gain}%</small></span>
+                )}<small>{t.due && <strong className={daysLeft(t.due, today) < 0 ? 'bn-late' : undefined}>{dueText(t.due, today)} · </strong>}{STICKS[t.kind].name} · in the fire for {sinceText(t.at, now)} · done adds +{STICKS[t.kind].gain}%</small>
+                <span className="bn-due">
+                  {t.due && <b className={daysLeft(t.due, today) < 0 ? 'bn-late' : undefined}>{dueText(t.due, today)}</b>}
+                  <input type="date" aria-label={`Deadline for ${t.note || STICKS[t.kind].name}`} value={t.due ?? ''} onChange={(e) => onDue(t.id, isDay(e.target.value) ? e.target.value : undefined)} />
+                  {t.due && <button type="button" aria-label="Remove the deadline" onClick={() => onDue(t.id, undefined)}>×</button>}
+                </span></span>
               <span className="bn-grip" role="button" aria-label={`Drag to move: ${t.note || STICKS[t.kind].name}`} onPointerDown={(e) => startDrag(e, t.id)}>
                 <svg width="14" height="20" viewBox="0 0 14 20" aria-hidden="true">{[3, 10, 17].map((y) => [3, 11].map((x) => <circle key={`${x}${y}`} cx={x} cy={y} r="1.600" fill="currentColor" />))}</svg>
               </span>

@@ -12,6 +12,7 @@ import { Shield } from './campfire3d/Shield';
 import { TIERS, WOOD_XP, levelOfXp, progressInLevel, tierOfLevel, xpMultiplier, xpToReach, type Tier } from './campfire3d/mastery';
 import { CollectionScreen } from './campfire3d/CollectionScreen';
 import { RankingScreen } from './campfire3d/RankingScreen';
+import { TasksScreen } from './campfire3d/TasksScreen';
 import { addBurning, finishBurning } from './campfire3d/burning';
 import { BurningPanel, WoodPic } from './campfire3d/BurningPanel';
 import { Gem } from './campfire3d/Gem';
@@ -113,6 +114,7 @@ export default function Campfire3DPreview() {
   const frozenRef = useRef<Set<string>>(new Set());
   const [collectOpen, setCollectOpen] = useState(false);
   const [rankOpen, setRankOpen] = useState(false);
+  const [tasksOpen, setTasksOpen] = useState(false);
   const [cloudEmail, setCloudEmail] = useState('');
   const [cloudPassword, setCloudPassword] = useState('');
   const [pwDone, setPwDone] = useState(false);
@@ -392,14 +394,14 @@ export default function Campfire3DPreview() {
     applyFeed(fire, done.kind, done.note, STICKS[done.kind].minutes);
   };
 
-  const confirm = (entry: FeedEntry & { note: string; inProgress?: boolean }) => {
+  const confirm = (entry: FeedEntry & { note: string; inProgress?: boolean; due?: string }) => {
     if (!pending || !pendingFire) return;
     const fire = pendingFire;
     if (entry.inProgress) {
       // only planned so far: the wood goes in and waits. Heat, XP and gems come when you tick it done.
       play('wood');
       if (pending.stickId) worldRef.current?.consumeStick(pending.stickId); else worldRef.current?.flare(fire.area.id);
-      const task = { id: `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, kind: pending.kind, note: entry.note, at: Date.now() };
+      const task = { id: `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, kind: pending.kind, note: entry.note, at: Date.now(), ...(entry.due ? { due: entry.due } : {}) };
       window.setTimeout(() => { setFires((all) => all.map((f) => (f.area.id === fire.area.id ? { ...f, burning: addBurning(f.burning, task) } : f))); play('ignite'); setToast({ key: Date.now(), text: 'In the fire. Tick it done when you finish.' }); }, 1500);
     } else applyFeed(fire, pending.kind, entry.note, entry.minutes ?? 5, pending.stickId ?? undefined);
     setPending(null);
@@ -610,6 +612,9 @@ export default function Campfire3DPreview() {
         <button type="button" className="c3-round" aria-label="Ranking" onClick={() => { setRankOpen(true); setToolsOpen(false); }}>
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V12M12 20V5M19 20v-5" stroke="currentColor" strokeWidth="2.800" strokeLinecap="round" fill="none" /></svg>
         </button>
+        <button type="button" className="c3-round" aria-label="Tasks" onClick={() => { setTasksOpen(true); setToolsOpen(false); }}>
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3" fill="none" stroke="currentColor" strokeWidth="2.200" /><path d="M4 10h16M8 3v4M16 3v4M8.500 15l2.500 2.500 4.500-4.500" fill="none" stroke="currentColor" strokeWidth="2.200" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        </button>
         <button type="button" className="c3-round" aria-label="Gems" onClick={() => { setCollectOpen(true); setToolsOpen(false); }}>
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 20 9 12 21 4 9Z" fill="none" stroke="currentColor" strokeWidth="2.200" strokeLinejoin="round" /><path d="M4 9h16M9 9l3 12 3-12M9 9l3-6 3 6" fill="none" stroke="currentColor" strokeWidth="1.600" strokeLinejoin="round" /></svg>
         </button>
@@ -727,7 +732,7 @@ export default function Campfire3DPreview() {
         )}
 
         {panel === 'burning' && chosen && (
-          <BurningPanel onEdit={(id, note) => setFires((all) => all.map((f) => (f.area.id !== chosen.area.id ? f : { ...f, burning: f.burning?.map((b) => (b.id === id ? { ...b, note } : b)) })))} icons={icons} fireName={chosen.area.name} tasks={chosen.burning ?? []} now={clock.getTime()} onClose={() => setPanel(null)} onDone={(id) => finishTask(chosen.area.id, id)} onReorder={(ids) => setFires((all) => all.map((f) => (f.area.id !== chosen.area.id ? f : { ...f, burning: ids.map((id) => f.burning?.find((b) => b.id === id)).filter((b): b is NonNullable<typeof b> => !!b) })))} />
+          <BurningPanel onDue={(id, due) => setFires((all) => all.map((f) => (f.area.id !== chosen.area.id ? f : { ...f, burning: f.burning?.map((b) => { if (b.id !== id) return b; const { due: _old, ...rest } = b; return due ? { ...rest, due } : rest; }) })))} onEdit={(id, note) => setFires((all) => all.map((f) => (f.area.id !== chosen.area.id ? f : { ...f, burning: f.burning?.map((b) => (b.id === id ? { ...b, note } : b)) })))} icons={icons} fireName={chosen.area.name} tasks={chosen.burning ?? []} now={clock.getTime()} onClose={() => setPanel(null)} onDone={(id) => finishTask(chosen.area.id, id)} onReorder={(ids) => setFires((all) => all.map((f) => (f.area.id !== chosen.area.id ? f : { ...f, burning: ids.map((id) => f.burning?.find((b) => b.id === id)).filter((b): b is NonNullable<typeof b> => !!b) })))} />
         )}
 
         {panel === 'cool' && chosen && (
@@ -924,6 +929,15 @@ export default function Campfire3DPreview() {
           rows={shown.map((f) => ({ id: f.area.id, name: f.area.name, swatch: PALETTES[f.color].swatch, level: f.lvl, tier: f.tier, xp: f.xp, heat: f.pct, frozen: f.frozen, ruined: f.ruin >= 1 }))}
           onPick={(id) => { setRankOpen(false); setSel(id); setFocusId(id); }}
           onClose={() => setRankOpen(false)}
+        />
+      )}
+      {tasksOpen && (
+        <TasksScreen
+          now={clock.getTime()} icons={icons}
+          rows={shown.flatMap((f) => (f.burning ?? []).map((task) => ({ fireId: f.area.id, fireName: f.area.name, swatch: PALETTES[f.color].swatch, frozen: f.frozen, task })))}
+          onDone={(fireId, id) => finishTask(fireId, id)}
+          onOpen={(id) => { setTasksOpen(false); setSel(id); setFocusId(id); setPanel('burning'); }}
+          onClose={() => setTasksOpen(false)}
         />
       )}
       {collectOpen && <CollectionScreen collection={collection} onGround={ground.length} onClose={() => setCollectOpen(false)} />}
