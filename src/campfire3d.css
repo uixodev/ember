@@ -564,3 +564,7 @@ button.c3-line { padding: 0; min-height: 28px; margin: 0; }
 .rk-val { font: 750 13px/1.2 var(--font); color: #BDB2FF; text-align: right; min-width: 70px; }
 @media (min-width: 900px) { .rk-screen { inset: 28px calc(50% - 400px); } .rk-top { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 420px) { .rk-shield { display: none; } .rk-row { grid-template-columns: 30px 12px minmax(0, 1fr) auto; } }
+.cl-rar { font: 650 9.5px/1 var(--font); letter-spacing: .04em; text-transform: uppercase; color: #BDB2FF; }
+.cl-rar.legendary { color: #fff; }
+.cl-rar.epic { color: #FFD84D; }
+.cl-gem { padding-bottom: 8px; }

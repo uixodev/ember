@@ -15,7 +15,7 @@ export interface GemModel {
   dispose: () => void;
 }
 
-const SIZE: Record<Rarity, number> = { common: 1.2, uncommon: 1.4, rare: 1.6, epic: 1.85, legendary: 2.15 };
+const SIZE: Record<Rarity, number> = { common: 1.1, uncommon: 1.3, rare: 1.55, epic: 1.85, legendary: 2.15 };
 
 /** A brilliant cut, as a profile turned around the vertical axis: culet, pavilion, girdle, crown, table. */
 function brilliant(): THREE.LatheGeometry {
@@ -36,9 +36,10 @@ export function buildGem(color: PaletteId, rarity: Rarity, holo: THREE.Material,
   else if (rarity === 'uncommon') { geo = g(new THREE.OctahedronGeometry(0.17, 0)); geo.scale(0.8, 1.45, 0.8); }
   else geo = g(brilliant());
 
-  const stoneMat = rarity === 'legendary'
-    ? holo
-    : (() => { const m = new THREE.MeshStandardMaterial({ color: bright, emissive: base, emissiveIntensity: 0.28 + 0.1 * ['common', 'uncommon', 'rare', 'epic'].indexOf(rarity), roughness: 0.12, metalness: 0.2, flatShading: true }); mats.push(m); return m; })();
+  // every stone keeps the colour of its fire, so you can tell where it came from; a legendary one glows brighter and
+  // carries a white edge and a halo
+  const stoneMat = (() => { const m = new THREE.MeshStandardMaterial({ color: bright, emissive: base, emissiveIntensity: 0.28 + 0.1 * ['common', 'uncommon', 'rare', 'epic', 'legendary'].indexOf(rarity), roughness: 0.1, metalness: 0.2, flatShading: true }); mats.push(m); return m; })();
+  void holo;
   const stone = new THREE.Mesh(geo, stoneMat);
   stone.position.y = rarity === 'common' ? 0.12 : rarity === 'uncommon' ? 0.25 : 0.27;
   group.add(stone);

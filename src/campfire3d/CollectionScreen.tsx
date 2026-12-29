@@ -41,6 +41,7 @@ export function CollectionScreen({ collection, onGround = 0, onClose }: {
               <button key={id} type="button" className={`cl-gem${best ? '' : ' empty'}${color === id ? ' on' : ''}`} aria-pressed={color === id} aria-label={`${PALETTES[id].name}: ${gemsOfColor(collection, id)} gems`} onClick={() => setColor((c) => (c === id ? null : id))}>
                 <Gem color={id} rarity={best ?? 'common'} size={44} dim={!best} />
                 <span>{best ? PALETTES[id].name : '?'}</span>
+                {best && <small className={`cl-rar ${best}`}>{RARITIES.find((r) => r.id === best)?.name}</small>}
                 {best && <i>{gemsOfColor(collection, id)}</i>}
               </button>
             );
