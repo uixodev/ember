@@ -52,6 +52,10 @@ export interface LabelPos {
   ax: number; ay: number;
   /** In front of the camera, whether or not its name is showing. */
   inView: boolean;
+  /** A screen point a little higher, clear of the flames, for a label that floats over the fire. */
+  cx: number; cy: number;
+  /** Something stands between the camera and that point (only worked out for the fires named in `setOcclusion`). */
+  covered: boolean;
 }
 export interface CameraView { azimuth: number; polar: number; distance?: number }
 
@@ -466,6 +470,7 @@ export class CampfireWorld {
 
   /** Create, update and arrange one campfire per area. */
   setFires(specs: FireSpec[]): void {
+    this.occlusionIds = new Set(specs.filter((sp) => sp.logs?.length).map((sp) => sp.id));
     this.boost(1500);
     const capped = specs.slice(0, MAX_FIRES);
     const ids = new Set(capped.map((s) => s.id));
@@ -1656,8 +1661,28 @@ export class CampfireWorld {
     run.obj.mats.forEach((m) => m.dispose());
   }
 
+  private occlusionIds = new Set<string>();
+  private covered = new Map<string, boolean>();
+  private labelFrame = 0;
+
+  /** Is anything solid between the camera and this point? Looks at every fire's meshes, so a fire in front hides it. */
+  private isCovered(point: THREE.Vector3): boolean {
+    const origin = this.camera.position;
+    const dir = point.clone().sub(origin);
+    const far = dir.length() - 0.15;
+    if (far <= 0) return false;
+    this.raycaster.set(origin, dir.normalize());
+    this.raycaster.near = 0; this.raycaster.far = far;
+    this.raycaster.params.Points = { threshold: 0 };
+    const roots = [...this.fires.values()].map((f) => f.group);
+    const hits = this.raycaster.intersectObjects(roots, true);
+    this.raycaster.far = Infinity;
+    return hits.some((h) => (h.object as THREE.Mesh).isMesh && (h.object as THREE.Mesh).visible && h.object.userData.fireId === undefined);
+  }
+
   private emitLabels(): void {
     const out: LabelPos[] = [];
+    this.labelFrame++;
     const v = new THREE.Vector3();
     for (const f of this.fires.values()) {
       // a small sign on the ground in front of the fire
@@ -1666,7 +1691,14 @@ export class CampfireWorld {
       v.project(this.camera);
       const wanted = this.showAll || this.selected === f.id || this.hover === f.id;
       const top = new THREE.Vector3(f.pos.x, (2.05 + (f.tier >= 7 ? 0.55 : 0)) * f.scale, f.pos.z).project(this.camera);
-      out.push({ id: f.id, ax: (top.x * 0.5 + 0.5) * this.width, ay: (-top.y * 0.5 + 0.5) * this.height, x: (v.x * 0.5 + 0.5) * this.width, y: (-v.y * 0.5 + 0.5) * this.height, depth: Math.max(0, Math.min(1, (dist - this.baseDistance * 0.45) / (this.baseDistance * 1.0))), visible: v.z < 1 && wanted, inView: v.z < 1 });
+      const cap = new THREE.Vector3(f.pos.x, (2.05 + (f.tier >= 7 ? 0.55 : 0) + 0.75) * f.scale, f.pos.z);
+      let covered = false;
+      if (this.occlusionIds.has(f.id)) {
+        if (this.labelFrame % 4 === 0 || !this.covered.has(f.id)) this.covered.set(f.id, this.isCovered(cap));
+        covered = this.covered.get(f.id) ?? false;
+      }
+      const capS = cap.clone().project(this.camera);
+      out.push({ cx: (capS.x * 0.5 + 0.5) * this.width, cy: (-capS.y * 0.5 + 0.5) * this.height, covered, id: f.id, ax: (top.x * 0.5 + 0.5) * this.width, ay: (-top.y * 0.5 + 0.5) * this.height, x: (v.x * 0.5 + 0.5) * this.width, y: (-v.y * 0.5 + 0.5) * this.height, depth: Math.max(0, Math.min(1, (dist - this.baseDistance * 0.45) / (this.baseDistance * 1.0))), visible: v.z < 1 && wanted, inView: v.z < 1 });
     }
     this.opts.onFrame(out);
   }

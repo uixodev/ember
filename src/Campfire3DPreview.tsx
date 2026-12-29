@@ -234,7 +234,7 @@ export default function Campfire3DPreview() {
     for (const l of labels) {
       const c = chipEls.current.get(l.id);
       if (!c) continue;
-      if (l.inView && l.ax > -20 && l.ax < window.innerWidth + 20) { c.style.transform = `translate(${l.ax.toFixed(1)}px, ${(l.y + 8).toFixed(1)}px) translate(-50%, 0)`; c.style.opacity = ''; c.style.pointerEvents = ''; } else { c.style.opacity = '0'; c.style.pointerEvents = 'none'; }
+      if (l.inView && !l.covered && l.ax > -20 && l.ax < window.innerWidth + 20) { c.style.transform = `translate(${l.cx.toFixed(1)}px, ${l.cy.toFixed(1)}px) translate(-50%, -100%)`; c.style.opacity = ''; c.style.pointerEvents = ''; } else { c.style.opacity = '0'; c.style.pointerEvents = 'none'; }
     }
     // the thoughts float around their fire like thought bubbles. Each one takes the first spot on a ring around the fire
     // where it fits on the screen and does not cover another bubble of the same fire. A bubble you dragged keeps its own
