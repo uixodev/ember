@@ -768,8 +768,6 @@ button.c3-line { padding: 0; min-height: 28px; margin: 0; }
 .c3-bubble { position: relative; pointer-events: auto; text-align: left; border: 0; border-radius: 16px 16px 16px 4px; padding: 8px 11px; background: rgba(36, 31, 110, .92); color: #fff; box-shadow: inset 0 0 0 1.500px rgba(255, 255, 255, .3); font: 550 13px/1.3 var(--font); cursor: pointer; touch-action: manipulation; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
 .c3-bubble::before { content: ''; position: absolute; inset: -6px -4px; }
 .c3-bubbles[data-flip="1"] .c3-bubble { border-radius: 16px 16px 4px 16px; }
-.c3-bubbles::after { content: ''; position: absolute; left: -7px; bottom: 8px; width: 0; height: 0; border: 7px solid transparent; border-right-color: rgba(36, 31, 110, .92); border-left: 0; }
-.c3-bubbles[data-flip="1"]::after { left: auto; right: -7px; border-right-color: transparent; border-left: 7px solid rgba(36, 31, 110, .92); }
 .c3-act-icon { padding: 0; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }
 .te-count { margin: -8px 0 0; text-align: right; font: 500 12px/1 var(--font); color: var(--ink-2); }
 .te-danger { min-height: 48px; border: 0; border-radius: 999px; background: transparent; color: #FF9C9C; box-shadow: inset 0 0 0 2px #FF9C9C; font: 750 15px/1 var(--font); cursor: pointer; }
@@ -784,3 +782,34 @@ button.c3-line { padding: 0; min-height: 28px; margin: 0; }
 .th-list::-webkit-scrollbar { display: none; }
 .th-item { width: 100%; display: grid; gap: 6px; text-align: left; border: 0; border-radius: 16px; padding: 12px 14px; background: rgba(255, 255, 255, .09); color: #fff; font: 550 15px/1.4 var(--font); cursor: pointer; overflow-wrap: anywhere; }
 .th-item small { font: 600 11px/1 var(--font); color: var(--ink-2); }
+
+/* ---- pinned thoughts, looks, switches ---- */
+.te-switch { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 12px; border: 0; border-radius: 16px; background: rgba(255, 255, 255, .09); color: #fff; text-align: left; font: inherit; cursor: pointer; }
+.te-switch > span:last-child { display: grid; gap: 3px; }
+.te-switch b { font: 700 15px/1.2 var(--font); }
+.te-switch small { font: 500 12px/1.3 var(--font); color: var(--ink-2); }
+.te-knob { flex: none; position: relative; width: 46px; height: 28px; border-radius: 99px; background: rgba(255, 255, 255, .22); transition: background .15s; }
+.te-knob::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.te-switch.on .te-knob { background: #6C5CE7; }
+.te-switch.on .te-knob::after { transform: translateX(18px); }
+.te-looks { display: flex; gap: 12px; }
+.te-look { width: 40px; height: 40px; border-radius: 50%; border: 0; cursor: pointer; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .25); }
+.te-look.on { box-shadow: 0 0 0 3px #fff; }
+.te-look.glass, .c3-bubble.glass { background: rgba(36, 31, 110, .92); }
+.te-look.lavender { background: #C9C2FF; }
+.te-look.mint { background: #A8F0D0; }
+.te-look.sky { background: #A9D8FF; }
+.te-look.rose { background: #FFC1DC; }
+.c3-bubble.lavender, .c3-bubble.mint, .c3-bubble.sky, .c3-bubble.rose { color: #1B1856; box-shadow: none; }
+.c3-bubble.lavender { background: #C9C2FF; } .c3-bubble.mint { background: #A8F0D0; } .c3-bubble.sky { background: #A9D8FF; } .c3-bubble.rose { background: #FFC1DC; }
+.c3-bubble.lavender em, .c3-bubble.mint em, .c3-bubble.sky em, .c3-bubble.rose em { background: #1B1856; color: #fff; }
+.c3-bubble { position: absolute; left: 0; top: 0; width: 128px; z-index: 3; will-change: transform; }
+.c3-bubble.pinned { width: 150px; touch-action: none; cursor: grab; }
+.c3-bubble.pinned span { -webkit-line-clamp: 6; }
+.c3-bubble.dragging { cursor: grabbing; z-index: 5; filter: brightness(1.1); }
+.c3-bubble.peek { opacity: .92; }
+.th-row { display: flex; align-items: stretch; gap: 8px; }
+.th-row .th-item { flex: 1; min-width: 0; }
+.th-pin { flex: none; width: 48px; border: 0; border-radius: 16px; background: rgba(255, 255, 255, .09); color: #fff; cursor: pointer; display: grid; place-items: center; }
+.th-pin.on { background: #fff; color: #2F2A8F; }
+.th-card .te-switch { margin-bottom: 4px; }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addThought, bubblesOf, editThought, removeThought, thoughtsFrom } from './thoughts';
+import { addThought, bubblesOf, editThought, patchThought, removeThought, thoughtsFrom, type Thought } from './thoughts';
 
 describe('thoughts', () => {
   it('adds, trims and caps', () => {
@@ -25,11 +25,27 @@ describe('thoughts', () => {
     expect(thoughtsFrom([{ id: 'a', text: 'ok', at: 5 }, { id: 'a', text: 'dup' }, { id: 'b', text: '  ' }, 4, { text: 'no id' }])).toEqual([{ id: 'a', text: 'ok', at: 5 }]);
     expect(thoughtsFrom('x')).toBeUndefined();
   });
-  it('shows only the newest thought as the bubble', () => {
-    let l = undefined as ReturnType<typeof addThought> | undefined;
-    for (let i = 0; i < 5; i++) l = addThought(l, `t${i}`, `m${i}`, i + 1);
-    expect(bubblesOf(l, true).map((t) => t.id)).toEqual(['t4']);
-    expect(bubblesOf(l, false).map((t) => t.id)).toEqual(['t4']);
+  it('pins, restyles and moves a thought', () => {
+    let l = addThought(undefined, 'a', 'one', 1);
+    l = patchThought(l, 'a', { pinned: true, look: 'mint', dx: 40.4, dy: -20 })!;
+    expect(l[0]).toEqual({ id: 'a', text: 'one', at: 1, pinned: true, look: 'mint', dx: 40, dy: -20 });
+    l = patchThought(l, 'a', { dx: null, dy: null, look: 'glass', pinned: false })!;
+    expect(l[0]).toEqual({ id: 'a', text: 'one', at: 1 });
+    expect(patchThought(l, 'a', { text: ' ' })).toBeUndefined();
+  });
+  it('keeps pinned thoughts and offsets through a save and load, and ignores silly offsets', () => {
+    const l = patchThought(addThought(undefined, 'a', 'one', 1), 'a', { pinned: true, dx: 10, dy: 5 });
+    expect(thoughtsFrom(JSON.parse(JSON.stringify(l)))).toEqual(l);
+    expect(thoughtsFrom([{ id: 'a', text: 'x', dx: 99999, dy: 1, look: 'neon' }])).toEqual([{ id: 'a', text: 'x', at: 0 }]);
+  });
+  it('always shows pinned thoughts; the newest unpinned one is a peek you can turn off', () => {
+    let l: Thought[] | undefined = addThought(undefined, 'p', 'pinned', 1);
+    l = patchThought(l, 'p', { pinned: true });
+    l = addThought(l, 'n1', 'old', 2); l = addThought(l, 'n2', 'new', 3);
+    expect(bubblesOf(l, true).map((b) => [b.thought.id, b.peek])).toEqual([['p', false], ['n2', true]]);
+    expect(bubblesOf(l, false).map((b) => b.thought.id)).toEqual(['p']);
+    l = patchThought(l, 'n2', { pinned: true });
+    expect(bubblesOf(l, true).map((b) => b.thought.id)).toEqual(['p', 'n2']);
     expect(bubblesOf(undefined, true)).toEqual([]);
   });
 });

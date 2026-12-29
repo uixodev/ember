@@ -15,7 +15,7 @@ import { RankingScreen } from './campfire3d/RankingScreen';
 import { TasksScreen } from './campfire3d/TasksScreen';
 import { JournalScreen } from './campfire3d/JournalScreen';
 import { saveEntry, type JournalEntry } from './campfire3d/journal';
-import { addThought, bubblesOf, editThought, removeThought } from './campfire3d/thoughts';
+import { addThought, bubblesOf, patchThought, removeThought, type Look } from './campfire3d/thoughts';
 import { ThoughtEditor } from './campfire3d/ThoughtEditor';
 import { ThoughtsSheet } from './campfire3d/ThoughtsSheet';
 import { addAsh, addBurning, finishBurning, relightAsh } from './campfire3d/burning';
@@ -227,18 +227,29 @@ export default function Campfire3DPreview() {
   const burningCountRef = useRef<(id: string) => number>(() => 0);
   const chipEls = useRef(new Map<string, HTMLElement>());
   const bubbleEls = useRef(new Map<string, HTMLElement>());
+  // show the newest thought as a small bubble beside each fire (pinned ones always show)
+  const [peek, setPeek] = useState(() => { try { return window.localStorage.getItem('ember:peek') !== '0'; } catch { return true; } });
+  const choosePeek = (on: boolean) => { setPeek(on); try { window.localStorage.setItem('ember:peek', on ? '1' : '0'); } catch { /* not remembered */ } };
   const onFrame = useCallback((labels: LabelPos[]) => {
     // the task chips stay over their fires
     for (const l of labels) {
-      // the thoughts stand beside the fire like speech bubbles, on the side that has room
-      const bub = bubbleEls.current.get(l.id);
-      if (bub) {
-        const flip = l.ax > window.innerWidth - 190;
-        if (l.inView && l.ax > -40 && l.ax < window.innerWidth + 40) { bub.dataset.flip = flip ? '1' : ''; bub.style.transform = flip ? `translate(${(l.ax - 54).toFixed(1)}px, ${(l.ay + 14).toFixed(1)}px) translate(-100%, 0)` : `translate(${(l.ax + 54).toFixed(1)}px, ${(l.ay + 14).toFixed(1)}px)`; bub.style.opacity = ''; bub.style.pointerEvents = ''; } else { bub.style.opacity = '0'; bub.style.pointerEvents = 'none'; }
-      }
       const c = chipEls.current.get(l.id);
       if (!c) continue;
       if (l.inView && l.ax > -20 && l.ax < window.innerWidth + 20) { c.style.transform = `translate(${l.ax.toFixed(1)}px, ${l.ay.toFixed(1)}px) translate(-50%, 4px)`; c.style.opacity = ''; c.style.pointerEvents = ''; } else { c.style.opacity = '0'; c.style.pointerEvents = 'none'; }
+    }
+    // the thoughts stand beside their fire like speech bubbles, on the side that has room; a dragged one keeps its own spot
+    if (bubbleEls.current.size) {
+      const at = new Map(labels.map((l) => [l.id, l]));
+      for (const el of bubbleEls.current.values()) {
+        const l = at.get(el.dataset.fire ?? '');
+        if (!l || !l.inView || l.ax < -60 || l.ax > window.innerWidth + 60) { el.style.opacity = '0'; el.style.pointerEvents = 'none'; continue; }
+        const slot = Number(el.dataset.slot ?? 0), w = el.offsetWidth || 128;
+        const flip = l.ax > window.innerWidth - (w + 70);
+        const dx = Number(el.dataset.dx ?? 0), dy = Number(el.dataset.dy ?? 0);
+        const x = (flip ? l.ax - 54 - w : l.ax + 54) + dx;
+        const y = l.ay + 14 + slot * 52 + dy;
+        el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; el.style.opacity = ''; el.style.pointerEvents = '';
+      }
     }
     const el = popEl.current;
     if (!el || !popId.current) return;
@@ -401,12 +412,34 @@ export default function Campfire3DPreview() {
   };
 
   // thoughts beside a fire
-  const saveThought = (fireId: string, id: string | null, text: string) => {
-    if (id === null) setFires((all) => all.map((f) => (f.area.id === fireId ? { ...f, thoughts: addThought(f.thoughts, `h${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, text, Date.now()) } : f)));
-    else setFires((all) => all.map((f) => (f.area.id === fireId ? { ...f, thoughts: editThought(f.thoughts, id, text) } : f)));
+  const saveThought = (fireId: string, id: string | null, text: string, style: { pinned: boolean; look: Look }) => {
+    if (id === null) {
+      const nid = `h${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+      setFires((all) => all.map((f) => (f.area.id === fireId ? { ...f, thoughts: patchThought(addThought(f.thoughts, nid, text, Date.now()), nid, style) } : f)));
+    } else setFires((all) => all.map((f) => (f.area.id === fireId ? { ...f, thoughts: patchThought(f.thoughts, id, { text, ...style }) } : f)));
     setThoughtEdit(null);
   };
+  const patchThoughtOf = (fireId: string, id: string, patch: Parameters<typeof patchThought>[2]) =>
+    setFires((all) => all.map((f) => (f.area.id === fireId ? { ...f, thoughts: patchThought(f.thoughts, id, patch) } : f)));
   const deleteThought = (fireId: string, id: string) => { setFires((all) => all.map((f) => (f.area.id === fireId ? { ...f, thoughts: removeThought(f.thoughts, id) } : f))); setThoughtEdit(null); };
+
+  // drag a pinned bubble: it follows the finger, and where you let go is where it stays
+  const dragBubble = (e: React.PointerEvent<HTMLButtonElement>, fireId: string, id: string, onTap: () => void) => {
+    const el = e.currentTarget;
+    const sx = e.clientX, sy = e.clientY, dx0 = Number(el.dataset.dx ?? 0), dy0 = Number(el.dataset.dy ?? 0);
+    let moved = false;
+    const move = (ev: PointerEvent) => {
+      if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return;
+      moved = true; el.classList.add('dragging');
+      el.dataset.dx = String(Math.round(dx0 + ev.clientX - sx)); el.dataset.dy = String(Math.round(dy0 + ev.clientY - sy));
+    };
+    const end = () => {
+      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end);
+      el.classList.remove('dragging');
+      if (moved) patchThoughtOf(fireId, id, { dx: Number(el.dataset.dx), dy: Number(el.dataset.dy) }); else onTap();
+    };
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
+  };
 
   // change what a task says and when it is due
   const updateTask = (fireId: string, taskId: string, patch: { note: string; due: string | undefined }) =>
@@ -684,15 +717,20 @@ export default function Campfire3DPreview() {
           aria-label={`${f.area.name || 'Fire'}: ${n} ${n === 1 ? 'task' : 'tasks'} burning. Open them`} onClick={() => { setSel(f.area.id); setPanel('burning'); }}>
           {f.burning!.slice(-6).map((t) => <WoodPic key={t.id} kind={t.kind} icons={icons} />)}
         </button>); })}
-      {!placingId && !drag && shown.map((f) => { const list = bubblesOf(f.thoughts, f.area.id === chosen?.area.id); if (list.length === 0) return null; return (
-        <div key={f.area.id} ref={(el) => { if (el) bubbleEls.current.set(f.area.id, el); else bubbleEls.current.delete(f.area.id); }} className="c3-bubbles" style={{ opacity: 0 }}>
-          {list.map((t) => (
-            <button key={t.id} type="button" className="c3-bubble" aria-label={`${f.thoughts!.length} ${f.thoughts!.length === 1 ? 'thought' : 'thoughts'}. Newest: ${t.text}. Tap to read them`} onClick={() => { setSel(f.area.id); setThoughtsOf(f.area.id); }}>
-              <span>{t.text}</span>
-              {f.thoughts!.length > 1 && <em>{f.thoughts!.length}</em>}
-            </button>
-          ))}
-        </div>); })}
+      {!placingId && !drag && shown.flatMap((f) => bubblesOf(f.thoughts, peek).map(({ thought: t, peek: isPeek }, slot) => {
+        const total = f.thoughts?.length ?? 0;
+        return (
+          <button key={`${f.area.id}${t.id}`} type="button" ref={(el) => { const k = `${f.area.id}|${t.id}`; if (el) bubbleEls.current.set(k, el); else bubbleEls.current.delete(k); }}
+            className={`c3-bubble ${t.look ?? 'glass'}${isPeek ? ' peek' : ' pinned'}`} style={{ opacity: 0 }}
+            data-fire={f.area.id} data-slot={slot} data-dx={t.dx ?? 0} data-dy={t.dy ?? 0}
+            aria-label={isPeek ? `${total} ${total === 1 ? 'thought' : 'thoughts'}. Newest: ${t.text}. Tap to read them` : `Pinned thought: ${t.text}. Tap to edit, drag to move`}
+            onClick={isPeek ? () => { setSel(f.area.id); setThoughtsOf(f.area.id); } : undefined}
+            onPointerDown={isPeek ? undefined : (e) => dragBubble(e, f.area.id, t.id, () => { setSel(f.area.id); setThoughtEdit({ fireId: f.area.id, id: t.id }); })}>
+            <span>{t.text}</span>
+            {isPeek && total > 1 && <em>{total}</em>}
+          </button>
+        );
+      }))}
       <div className="c3-bottom" ref={bottomRef}>
         {panel === 'customise' && chosen && (
           <section className="c3-panel" aria-label={`Customise ${chosen.area.name}`}>
@@ -987,13 +1025,13 @@ export default function Campfire3DPreview() {
       {thoughtsOf && !thoughtEdit && (() => {
         const f = fires.find((x) => x.area.id === thoughtsOf);
         if (!f) return null;
-        return <ThoughtsSheet fireName={f.area.name} thoughts={f.thoughts ?? []} now={clock.getTime()} onAdd={() => setThoughtEdit({ fireId: f.area.id, id: null })} onEdit={(id) => setThoughtEdit({ fireId: f.area.id, id })} onClose={() => setThoughtsOf(null)} />;
+        return <ThoughtsSheet fireName={f.area.name} thoughts={f.thoughts ?? []} now={clock.getTime()} peek={peek} onPeek={choosePeek} onPin={(id, pinned) => patchThoughtOf(f.area.id, id, { pinned })} onAdd={() => setThoughtEdit({ fireId: f.area.id, id: null })} onEdit={(id) => setThoughtEdit({ fireId: f.area.id, id })} onClose={() => setThoughtsOf(null)} />;
       })()}
       {thoughtEdit && (() => {
         const f = fires.find((x) => x.area.id === thoughtEdit.fireId);
         const t = thoughtEdit.id ? f?.thoughts?.find((x) => x.id === thoughtEdit.id) : undefined;
         if (!f || (thoughtEdit.id && !t)) return null;
-        return <ThoughtEditor key={thoughtEdit.id ?? 'new'} fireName={f.area.name} initial={t?.text} onSave={(text) => saveThought(f.area.id, thoughtEdit.id, text)} onDelete={t ? () => deleteThought(f.area.id, t.id) : undefined} onClose={() => setThoughtEdit(null)} />;
+        return <ThoughtEditor key={thoughtEdit.id ?? 'new'} fireName={f.area.name} initial={t?.text} pinned={t?.pinned} look={t?.look} moved={!!(t?.dx || t?.dy)} onResetPlace={t ? () => patchThoughtOf(f.area.id, t.id, { dx: null, dy: null }) : undefined} onSave={(text, style) => saveThought(f.area.id, thoughtEdit.id, text, style)} onDelete={t ? () => deleteThought(f.area.id, t.id) : undefined} onClose={() => setThoughtEdit(null)} />;
       })()}
       {journalOpen && (
         <JournalScreen
