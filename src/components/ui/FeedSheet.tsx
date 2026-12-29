@@ -40,7 +40,7 @@ export function FeedSheet({ area, hours, kind = 'spark', prefill = '', prefillMi
   const [effort, setEffort] = useState<Effort>(prefillEffort ?? 3);
   const [next, setNext] = useState<NextChoice>({ kind: 'auto' });
   const [save, setSave] = useState(false);
-  const [inProgress, setInProgress] = useState(true);
+  const [inProgress, setInProgress] = useState(false);
   const [due, setDue] = useState('');
   const now = useMemo(() => Date.now(), []);
 
@@ -68,7 +68,7 @@ export function FeedSheet({ area, hours, kind = 'spark', prefill = '', prefillMi
         <div className="sheet-body">
         <textarea
           className="sheet-field feed-note" value={note} maxLength={160} autoFocus={!simple}
-          placeholder={track ? 'What are you working on?' : big || simple ? 'Built the todo list (optional)' : 'Wrote a function that sorts the list'} aria-label="What did you do?"
+          placeholder={track ? (inProgress ? 'What are you working on?' : 'What did you do? (optional)') : big || simple ? 'Built the todo list (optional)' : 'Wrote a function that sorts the list'} aria-label="What did you do?"
           onChange={(e) => setNote(e.target.value)}
         />
         {!big && area.sparks.length > 0 && (
@@ -93,11 +93,11 @@ export function FeedSheet({ area, hours, kind = 'spark', prefill = '', prefillMi
         )}
         {track && (
           <div className="feed-status" role="radiogroup" aria-label="Task status">
-            <button type="button" role="radio" aria-checked={inProgress} className={`feed-st${inProgress ? ' on' : ''}`} onClick={() => setInProgress(true)}>
-              <span className="feed-st-box" aria-hidden="true" /><span><b>In progress</b><small>The wood stays burning in the fire. Tick it done later.</small></span>
-            </button>
             <button type="button" role="radio" aria-checked={!inProgress} className={`feed-st${!inProgress ? ' on' : ''}`} onClick={() => setInProgress(false)}>
               <span className="feed-st-box" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7" stroke="currentColor" strokeWidth="3.600" strokeLinecap="round" strokeLinejoin="round" fill="none" /></svg></span><span><b>Done already</b><small>The wood burns up right away.</small></span>
+            </button>
+            <button type="button" role="radio" aria-checked={inProgress} className={`feed-st${inProgress ? ' on' : ''}`} onClick={() => setInProgress(true)}>
+              <span className="feed-st-box" aria-hidden="true" /><span><b>In progress</b><small>The wood stays burning in the fire. Tick it done later.</small></span>
             </button>
           </div>
         )}
