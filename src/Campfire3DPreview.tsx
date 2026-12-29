@@ -237,18 +237,27 @@ export default function Campfire3DPreview() {
       if (!c) continue;
       if (l.inView && l.ax > -20 && l.ax < window.innerWidth + 20) { c.style.transform = `translate(${l.ax.toFixed(1)}px, ${l.ay.toFixed(1)}px) translate(-50%, 4px)`; c.style.opacity = ''; c.style.pointerEvents = ''; } else { c.style.opacity = '0'; c.style.pointerEvents = 'none'; }
     }
-    // the thoughts stand beside their fire like speech bubbles, on the side that has room; a dragged one keeps its own spot
+    // the thoughts hover right over their fire like speech bubbles, stacked upwards with the newest nearest the fire.
+    // A bubble you dragged keeps its own offset from there.
     if (bubbleEls.current.size) {
       const at = new Map(labels.map((l) => [l.id, l]));
-      for (const el of bubbleEls.current.values()) {
-        const l = at.get(el.dataset.fire ?? '');
-        if (!l || !l.inView || l.ax < -60 || l.ax > window.innerWidth + 60) { el.style.opacity = '0'; el.style.pointerEvents = 'none'; continue; }
-        const slot = Number(el.dataset.slot ?? 0), w = el.offsetWidth || 128;
-        const flip = l.ax > window.innerWidth - (w + 70);
-        const dx = Number(el.dataset.dx ?? 0), dy = Number(el.dataset.dy ?? 0);
-        const x = (flip ? l.ax - 54 - w : l.ax + 54) + dx;
-        const y = l.ay + 14 + slot * 52 + dy;
-        el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; el.style.opacity = ''; el.style.pointerEvents = '';
+      const byFire = new Map<string, HTMLElement[]>();
+      for (const el of bubbleEls.current.values()) { const k = el.dataset.fire ?? ''; const l = byFire.get(k); if (l) l.push(el); else byFire.set(k, [el]); }
+      for (const [fireId, els] of byFire) {
+        const l = at.get(fireId);
+        const show = !!l && l.inView && l.ax > -60 && l.ax < window.innerWidth + 60;
+        els.sort((x, y) => Number(y.dataset.slot) - Number(x.dataset.slot));
+        let y = l ? l.ay - 12 : 0;
+        for (const el of els) {
+          if (!l || !show) { el.style.opacity = '0'; el.style.pointerEvents = 'none'; continue; }
+          const w = el.offsetWidth || 120, h = el.offsetHeight || 36;
+          y -= h;
+          const x = Math.max(8, Math.min(window.innerWidth - w - 8, l.ax - w / 2));
+          el.style.transform = `translate(${(x + Number(el.dataset.dx ?? 0)).toFixed(1)}px, ${(y + Number(el.dataset.dy ?? 0)).toFixed(1)}px)`;
+          el.style.opacity = ''; el.style.pointerEvents = '';
+          el.style.setProperty('--tail', `${Math.max(14, Math.min(w - 14, l.ax - x)).toFixed(0)}px`);
+          y -= 6;
+        }
       }
     }
     const el = popEl.current;
@@ -717,12 +726,12 @@ export default function Campfire3DPreview() {
           aria-label={`${f.area.name || 'Fire'}: ${n} ${n === 1 ? 'task' : 'tasks'} burning. Open them`} onClick={() => { setSel(f.area.id); setPanel('burning'); }}>
           {f.burning!.slice(-6).map((t) => <WoodPic key={t.id} kind={t.kind} icons={icons} />)}
         </button>); })}
-      {!placingId && !drag && shown.flatMap((f) => bubblesOf(f.thoughts, peek).map(({ thought: t, peek: isPeek }, slot) => {
+      {!placingId && !drag && shown.flatMap((f) => { const bl = bubblesOf(f.thoughts, peek); return bl.map(({ thought: t, peek: isPeek }, slot) => {
         const total = f.thoughts?.length ?? 0;
         return (
           <button key={`${f.area.id}${t.id}`} type="button" ref={(el) => { const k = `${f.area.id}|${t.id}`; if (el) bubbleEls.current.set(k, el); else bubbleEls.current.delete(k); }}
             className={`c3-bubble ${t.look ?? 'glass'}${isPeek ? ' peek' : ' pinned'}`} style={{ opacity: 0 }}
-            data-fire={f.area.id} data-slot={slot} data-dx={t.dx ?? 0} data-dy={t.dy ?? 0}
+            data-fire={f.area.id} data-slot={slot} data-last={slot === bl.length - 1 ? '1' : ''} data-dx={t.dx ?? 0} data-dy={t.dy ?? 0}
             aria-label={isPeek ? `${total} ${total === 1 ? 'thought' : 'thoughts'}. Newest: ${t.text}. Tap to read them` : `Pinned thought: ${t.text}. Tap to edit, drag to move`}
             onClick={isPeek ? () => { setSel(f.area.id); setThoughtsOf(f.area.id); } : undefined}
             onPointerDown={isPeek ? undefined : (e) => dragBubble(e, f.area.id, t.id, () => { setSel(f.area.id); setThoughtEdit({ fireId: f.area.id, id: t.id }); })}>
@@ -730,7 +739,7 @@ export default function Campfire3DPreview() {
             {isPeek && total > 1 && <em>{total}</em>}
           </button>
         );
-      }))}
+      }); })}
       <div className="c3-bottom" ref={bottomRef}>
         {panel === 'customise' && chosen && (
           <section className="c3-panel" aria-label={`Customise ${chosen.area.name}`}>

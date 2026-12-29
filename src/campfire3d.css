@@ -813,3 +813,15 @@ button.c3-line { padding: 0; min-height: 28px; margin: 0; }
 .th-pin { flex: none; width: 48px; border: 0; border-radius: 16px; background: rgba(255, 255, 255, .09); color: #fff; cursor: pointer; display: grid; place-items: center; }
 .th-pin.on { background: #fff; color: #2F2A8F; }
 .th-card .te-switch { margin-bottom: 4px; }
+
+/* thoughts hover over the fire: small, close, the newest one with a little tail pointing at the fire */
+.c3-bubble { width: 120px; padding: 6px 9px; font: 600 12px/1.25 var(--font); border-radius: 14px; }
+.c3-bubble.pinned { width: 132px; }
+.c3-bubble.pinned span { -webkit-line-clamp: 5; }
+.c3-bubble.peek span { -webkit-line-clamp: 2; }
+.c3-bubble::after { content: none; }
+.c3-bubble[data-last="1"]::after { content: ''; position: absolute; left: var(--tail, 50%); bottom: -6px; margin-left: -6px; width: 0; height: 0; border: 6px solid transparent; border-bottom: 0; border-top-color: var(--bg, #241F6E); }
+.c3-bubble { overflow: visible; }
+.c3-bubble span { overflow: hidden; }
+.c3-bubble.glass { --bg: rgba(36, 31, 110, .92); }
+.c3-bubble.lavender { --bg: #C9C2FF; } .c3-bubble.mint { --bg: #A8F0D0; } .c3-bubble.sky { --bg: #A9D8FF; } .c3-bubble.rose { --bg: #FFC1DC; }
