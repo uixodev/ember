@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FeedSheet } from './components/ui/FeedSheet';
 import { play, playHeat, unlockAudio } from './sound';
 import { resumeAmbience, setAmbience, setMix } from './ambience';
@@ -289,6 +289,19 @@ export default function Campfire3DPreview() {
     if (pet?.mood === 'happy') lines.push('Everything is so warm today!');
     speak(lines[Math.floor(Math.random() * lines.length)]);
   };
+  // shrink the speech bubble to its longest line, so there is no empty strip after a wrapped line
+  useLayoutEffect(() => {
+    const box = sayEl.current;
+    const span = box?.querySelector('span');
+    if (!box || !span) return;
+    box.style.width = '';
+    const range = document.createRange();
+    range.selectNodeContents(span);
+    const lines = [...range.getClientRects()];
+    if (!lines.length) return;
+    const pad = span.offsetWidth - span.clientWidth + 24;
+    box.style.width = `${Math.ceil(Math.max(...lines.map((r) => r.width)) + pad + 2)}px`;
+  }, [say]);
   const onFrame = useCallback((labels: LabelPos[], pet?: typeof petRef.current) => {
     petRef.current = pet ?? null;
     const sb = sayEl.current;
