@@ -727,7 +727,7 @@ export default function Campfire3DPreview() {
         )}
 
         {panel === 'burning' && chosen && (
-          <BurningPanel icons={icons} fireName={chosen.area.name} tasks={chosen.burning ?? []} now={clock.getTime()} onClose={() => setPanel(null)} onDone={(id) => finishTask(chosen.area.id, id)} />
+          <BurningPanel icons={icons} fireName={chosen.area.name} tasks={chosen.burning ?? []} now={clock.getTime()} onClose={() => setPanel(null)} onDone={(id) => finishTask(chosen.area.id, id)} onReorder={(ids) => setFires((all) => all.map((f) => (f.area.id !== chosen.area.id ? f : { ...f, burning: ids.map((id) => f.burning?.find((b) => b.id === id)).filter((b): b is NonNullable<typeof b> => !!b) })))} />
         )}
 
         {panel === 'cool' && chosen && (
