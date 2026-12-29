@@ -23,46 +23,25 @@ function brilliant(): THREE.LatheGeometry {
   return new THREE.LatheGeometry(pts, 8);
 }
 
-const RAINBOW_VERT = `
+const EDGE_VERT = `
 varying vec3 vP;
-varying vec3 vN;
-varying vec3 vV;
-varying vec3 vW;
 void main() {
-  vec4 w = modelMatrix * vec4(position, 1.0);
-  vW = w.xyz;
   vP = position;
-  vN = normalize(mat3(modelMatrix) * normal);
-  vV = cameraPosition - w.xyz;
-  gl_Position = projectionMatrix * viewMatrix * w;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
 
-const RAINBOW_FRAG = `
+const EDGE_FRAG = `
 uniform float uTime;
-uniform vec3 uBase;
 varying vec3 vP;
-varying vec3 vN;
-varying vec3 vV;
-varying vec3 vW;
 vec3 hsl(float h, float s, float l) {
   vec3 k = mod(vec3(0.0, 8.0, 4.0) + h * 12.0, 12.0);
   vec3 a = vec3(s * min(l, 1.0 - l));
   return l - a * clamp(min(k - 3.0, 9.0 - k), -1.0, 1.0);
 }
 void main() {
-  vec3 view = normalize(vV);
-  float face = dot(normalize(vN), view);
-  // bands of rainbow slide over the stone and shift with the angle it is seen from
-  float band = fract(vP.y * 3.2 + vP.x * 2.1 + face * 0.9 + uTime * 0.35);
-  vec3 rb = hsl(band, 0.95, 0.62);
-  float sheen = 0.5 + 0.5 * sin(vP.y * 22.0 - uTime * 3.0 + vP.x * 9.0);
-  float edge = pow(1.0 - clamp(abs(face), 0.0, 1.0), 1.7);
-  // each facet is lit on its own, so the stone still looks cut
-  vec3 fn = normalize(cross(dFdx(vW), dFdy(vW)));
-  float facet = 0.62 + 0.5 * max(dot(fn, normalize(vec3(-0.4, 0.8, 0.5))), 0.0);
-  vec3 c = mix(uBase, rb, 0.36) * facet;
-  c = mix(c, vec3(1.0), 0.14 * sheen + edge * 0.5);
-  gl_FragColor = vec4(c, 1.0);
+  // rainbow bands that run around the outline
+  float h = fract(vP.y * 2.6 + vP.x * 2.2 + vP.z * 1.4 + uTime * 0.4);
+  gl_FragColor = vec4(hsl(h, 1.0, 0.64), 1.0);
 }`;
 
 export function buildGem(color: PaletteId, rarity: Rarity, holo: THREE.Material, glowTex: THREE.Texture): GemModel {
@@ -85,26 +64,19 @@ export function buildGem(color: PaletteId, rarity: Rarity, holo: THREE.Material,
     mats.push(m);
     return m;
   };
-  // A legendary stone keeps the colour of its fire but shines in rainbow colours that run across its facets.
+  // The inside of every stone is the colour of its fire. A legendary one shines in rainbow colours only on the outside:
+  // a bright edge around it, a halo and sparkles.
+  const stoneMat: THREE.Material = lit();
   let rainbow: THREE.ShaderMaterial | null = null;
-  if (rarity === 'legendary') {
-    rainbow = new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 }, uBase: { value: bright.clone() } },
-      vertexShader: RAINBOW_VERT,
-      fragmentShader: RAINBOW_FRAG,
-    });
-    mats.push(rainbow);
-  }
-  const stoneMat: THREE.Material = rainbow ?? lit();
   void holo;
   const stone = new THREE.Mesh(geo, stoneMat);
   stone.position.y = rarity === 'common' ? 0.12 : rarity === 'uncommon' ? 0.25 : 0.27;
   group.add(stone);
   if (rarity === 'legendary') {
-    const edge = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.BackSide });
-    mats.push(edge);
-    const hull = new THREE.Mesh(geo, edge);
-    hull.scale.setScalar(1.14);
+    rainbow = new THREE.ShaderMaterial({ uniforms: { uTime: { value: 0 } }, vertexShader: EDGE_VERT, fragmentShader: EDGE_FRAG, side: THREE.BackSide });
+    mats.push(rainbow);
+    const hull = new THREE.Mesh(geo, rainbow);
+    hull.scale.setScalar(1.17);
     stone.add(hull);
   }
 
