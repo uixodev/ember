@@ -6,8 +6,8 @@ export interface Thought { id: string; text: string; at: number }
 
 export const MAX_THOUGHTS = 20;
 export const MAX_THOUGHT_TEXT = 200;
-/** Bubbles drawn beside the fire you are looking at, and beside every other fire. */
-export const BUBBLES_SELECTED = 3;
+/** One small bubble beside a fire: the newest thought. Tap it to read them all. */
+export const BUBBLES_SELECTED = 1;
 export const BUBBLES_OTHER = 1;
 
 export function thoughtsFrom(raw: unknown): Thought[] | undefined {

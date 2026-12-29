@@ -25,10 +25,10 @@ describe('thoughts', () => {
     expect(thoughtsFrom([{ id: 'a', text: 'ok', at: 5 }, { id: 'a', text: 'dup' }, { id: 'b', text: '  ' }, 4, { text: 'no id' }])).toEqual([{ id: 'a', text: 'ok', at: 5 }]);
     expect(thoughtsFrom('x')).toBeUndefined();
   });
-  it('shows more bubbles beside the fire you look at', () => {
+  it('shows only the newest thought as the bubble', () => {
     let l = undefined as ReturnType<typeof addThought> | undefined;
     for (let i = 0; i < 5; i++) l = addThought(l, `t${i}`, `m${i}`, i + 1);
-    expect(bubblesOf(l, true).map((t) => t.id)).toEqual(['t2', 't3', 't4']);
+    expect(bubblesOf(l, true).map((t) => t.id)).toEqual(['t4']);
     expect(bubblesOf(l, false).map((t) => t.id)).toEqual(['t4']);
     expect(bubblesOf(undefined, true)).toEqual([]);
   });

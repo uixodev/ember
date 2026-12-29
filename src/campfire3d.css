@@ -773,3 +773,14 @@ button.c3-line { padding: 0; min-height: 28px; margin: 0; }
 .c3-act-icon { padding: 0; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }
 .te-count { margin: -8px 0 0; text-align: right; font: 500 12px/1 var(--font); color: var(--ink-2); }
 .te-danger { min-height: 48px; border: 0; border-radius: 999px; background: transparent; color: #FF9C9C; box-shadow: inset 0 0 0 2px #FF9C9C; font: 750 15px/1 var(--font); cursor: pointer; }
+
+/* one small bubble per fire; the thoughts are read in the list that opens on tap */
+.c3-bubbles { width: 128px; }
+.c3-bubble { display: flex; align-items: center; gap: 6px; padding: 7px 10px; font: 600 12.500px/1.25 var(--font); }
+.c3-bubble span { flex: 1; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.c3-bubble em { flex: none; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 99px; background: #fff; color: #2F2A8F; font: 800 11px/20px var(--font); font-style: normal; text-align: center; }
+.th-card { max-height: 80dvh; grid-template-rows: auto minmax(0, 1fr) auto; }
+.th-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; overflow-y: auto; min-height: 0; max-height: 52dvh; scrollbar-width: none; }
+.th-list::-webkit-scrollbar { display: none; }
+.th-item { width: 100%; display: grid; gap: 6px; text-align: left; border: 0; border-radius: 16px; padding: 12px 14px; background: rgba(255, 255, 255, .09); color: #fff; font: 550 15px/1.4 var(--font); cursor: pointer; overflow-wrap: anywhere; }
+.th-item small { font: 600 11px/1 var(--font); color: var(--ink-2); }

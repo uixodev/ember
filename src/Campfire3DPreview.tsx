@@ -17,6 +17,7 @@ import { JournalScreen } from './campfire3d/JournalScreen';
 import { saveEntry, type JournalEntry } from './campfire3d/journal';
 import { addThought, bubblesOf, editThought, removeThought } from './campfire3d/thoughts';
 import { ThoughtEditor } from './campfire3d/ThoughtEditor';
+import { ThoughtsSheet } from './campfire3d/ThoughtsSheet';
 import { addAsh, addBurning, finishBurning, relightAsh } from './campfire3d/burning';
 import { BurningPanel, WoodPic } from './campfire3d/BurningPanel';
 import { Gem } from './campfire3d/Gem';
@@ -116,6 +117,7 @@ export default function Campfire3DPreview() {
   const [ground, setGround] = useState<GroundGem[]>(() => stored.data.ground);
   const [journal, setJournal] = useState<JournalEntry[]>(() => stored.data.journal);
   const [journalOpen, setJournalOpen] = useState(false);
+  const [thoughtsOf, setThoughtsOf] = useState<string | null>(null);
   const [thoughtEdit, setThoughtEdit] = useState<{ fireId: string; id: string | null } | null>(null);
   const gemTapRef = useRef<(id: string) => void>(() => undefined);
   const frozenRef = useRef<Set<string>>(new Set());
@@ -685,7 +687,10 @@ export default function Campfire3DPreview() {
       {!placingId && !drag && shown.map((f) => { const list = bubblesOf(f.thoughts, f.area.id === chosen?.area.id); if (list.length === 0) return null; return (
         <div key={f.area.id} ref={(el) => { if (el) bubbleEls.current.set(f.area.id, el); else bubbleEls.current.delete(f.area.id); }} className="c3-bubbles" style={{ opacity: 0 }}>
           {list.map((t) => (
-            <button key={t.id} type="button" className="c3-bubble" aria-label={`Thought: ${t.text}. Tap to edit`} onClick={() => { setSel(f.area.id); setThoughtEdit({ fireId: f.area.id, id: t.id }); }}>{t.text}</button>
+            <button key={t.id} type="button" className="c3-bubble" aria-label={`${f.thoughts!.length} ${f.thoughts!.length === 1 ? 'thought' : 'thoughts'}. Newest: ${t.text}. Tap to read them`} onClick={() => { setSel(f.area.id); setThoughtsOf(f.area.id); }}>
+              <span>{t.text}</span>
+              {f.thoughts!.length > 1 && <em>{f.thoughts!.length}</em>}
+            </button>
           ))}
         </div>); })}
       <div className="c3-bottom" ref={bottomRef}>
@@ -979,6 +984,11 @@ export default function Campfire3DPreview() {
           onClose={() => setRankOpen(false)}
         />
       )}
+      {thoughtsOf && !thoughtEdit && (() => {
+        const f = fires.find((x) => x.area.id === thoughtsOf);
+        if (!f) return null;
+        return <ThoughtsSheet fireName={f.area.name} thoughts={f.thoughts ?? []} now={clock.getTime()} onAdd={() => setThoughtEdit({ fireId: f.area.id, id: null })} onEdit={(id) => setThoughtEdit({ fireId: f.area.id, id })} onClose={() => setThoughtsOf(null)} />;
+      })()}
       {thoughtEdit && (() => {
         const f = fires.find((x) => x.area.id === thoughtEdit.fireId);
         const t = thoughtEdit.id ? f?.thoughts?.find((x) => x.id === thoughtEdit.id) : undefined;
