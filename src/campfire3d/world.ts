@@ -80,7 +80,7 @@ export interface DragState {
 }
 
 export interface WorldOptions {
-  onFrame: (labels: LabelPos[]) => void;
+  onFrame: (labels: LabelPos[], pet?: ReturnType<Atmosphere3D['petInfo']>) => void;
   onSelectFire: (id: string | null) => void;
   /** A stick was let go over a fire: ask what you did. */
   onDrop: (fireId: string, kind: StickKind, stickId: number) => void;
@@ -1738,7 +1738,7 @@ export class CampfireWorld {
       const capS = cap.clone().project(this.camera);
       out.push({ cx: (capS.x * 0.5 + 0.5) * this.width, cy: (-capS.y * 0.5 + 0.5) * this.height, covered, id: f.id, ax: (top.x * 0.5 + 0.5) * this.width, ay: (-top.y * 0.5 + 0.5) * this.height, x: (v.x * 0.5 + 0.5) * this.width, y: (-v.y * 0.5 + 0.5) * this.height, depth: Math.max(0, Math.min(1, (dist - this.baseDistance * 0.45) / (this.baseDistance * 1.0))), visible: v.z < 1 && wanted, inView: v.z < 1 });
     }
-    this.opts.onFrame(out);
+    this.opts.onFrame(out, this.atmo.petInfo(this.camera, this.width, this.height));
   }
 
   dispose(): void {

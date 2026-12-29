@@ -163,6 +163,13 @@ export class Atmosphere3D {
     this.pet.obj.tick(t);
   }
 
+  /** Where the companion is on the screen (just above its head), and what it is up to, for its speech bubble. */
+  petInfo(camera: THREE.Camera, width: number, height: number): { x: number; y: number; inView: boolean; mood: 'happy' | 'calm' | 'sad'; target: string | null; walking: boolean; joy: number } | null {
+    if (!this.pet || this.petShown < 0.5) return null;
+    const v = new THREE.Vector3(this.companion.x, 1.0, this.companion.z).project(camera);
+    return { x: (v.x * 0.5 + 0.5) * width, y: (-v.y * 0.5 + 0.5) * height, inView: v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1, mood: this.companion.mood, target: this.companion.target, walking: this.companion.walking, joy: this.companion.joy };
+  }
+
   private dropPet(): void {
     if (!this.pet) return;
     this.scene.remove(this.pet.obj.group);

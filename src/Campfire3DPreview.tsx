@@ -249,7 +249,42 @@ export default function Campfire3DPreview() {
   const burningCountRef = useRef<(id: string) => number>(() => 0);
   const chipEls = useRef(new Map<string, HTMLElement>());
   const bubbleEls = useRef(new Map<string, HTMLElement>());
-  const onFrame = useCallback((labels: LabelPos[]) => {
+  // the companion comments on what is going on, in a little speech bubble over its head
+  const [say, setSay] = useState<{ text: string; key: number } | null>(null);
+  const sayEl = useRef<HTMLDivElement | null>(null);
+  const petRef = useRef<{ x: number; y: number; inView: boolean; mood: 'happy' | 'calm' | 'sad'; target: string | null; walking: boolean; joy: number } | null>(null);
+  const lastSay = useRef(Date.now() - 15_000);
+  const nameOfRef = useRef<(id: string | null) => string | null>(() => null);
+  const speak = useCallback((text: string) => {
+    lastSay.current = Date.now();
+    setSay({ text, key: lastSay.current });
+    window.setTimeout(() => setSay((c) => (c && c.key === lastSay.current ? null : c)), 5600);
+  }, []);
+  useEffect(() => {
+    const pick = <T,>(l: T[]): T => l[Math.floor(Math.random() * l.length)];
+    const id = window.setInterval(() => {
+      const pet = petRef.current;
+      if (!pet || !pet.inView || document.hidden) return;
+      if (Date.now() - lastSay.current < 24_000 + Math.random() * 22_000) return;
+      const name = nameOfRef.current(pet.target);
+      const lines = pet.mood === 'sad'
+        ? ['It is getting cold here…', 'Brr. Could we feed one?', 'Somebody is waiting for wood.', 'Shhh, the embers are sleepy.']
+        : pet.mood === 'happy'
+          ? ['So warm and cosy!', 'Look how it glows!', 'This is my favourite spot.', 'Cinder approves. Very bright!', 'Tiny sparks are dancing!']
+          : ['Hm, what is burning today?', 'A calm evening.', 'Did you drink some water?', 'One small stick is enough.', 'Tick, tick, tick…'];
+      if (name && pet.walking) lines.push(`Off to see ${name}!`, `How is ${name} doing?`);
+      speak(pick(lines));
+    }, 3000);
+    return () => window.clearInterval(id);
+  }, [speak]);
+
+  const onFrame = useCallback((labels: LabelPos[], pet?: typeof petRef.current) => {
+    petRef.current = pet ?? null;
+    const sb = sayEl.current;
+    if (sb) {
+      if (pet && pet.inView) { sb.style.transform = `translate(${pet.x.toFixed(1)}px, ${pet.y.toFixed(1)}px) translate(-50%, -100%)`; sb.style.opacity = '1'; }
+      else sb.style.opacity = '0';
+    }
     // the task chips stay over their fires
     for (const l of labels) {
       const c = chipEls.current.get(l.id);
@@ -421,6 +456,7 @@ export default function Campfire3DPreview() {
     setToast({ key: Date.now(), text: `${RARITIES.find((x) => x.id === drop.rarity)?.name} ${PALETTES[fire.color].name} gem! Tap it to pick up`, gem: drop });
   };
 
+  nameOfRef.current = (id) => (id ? shown.find((f) => f.area.id === id)?.area.name ?? null : null);
   burningCountRef.current = (id) => shown.find((f) => f.area.id === id)?.burning?.length ?? 0;
 
   // Feeding a fire: heat, XP, level-ups, a maybe gem and the log entry. A task in progress does this later, when you tick it done.
@@ -429,6 +465,7 @@ export default function Campfire3DPreview() {
     play('woodBurn'); window.setTimeout(() => playHeat(to), 450);
     if (stickId) worldRef.current?.consumeStick(stickId); else worldRef.current?.flare(fire.area.id);
     worldRef.current?.cheerCompanion(fire.area.id);
+    speak(['Yum! Thank you!', 'Oooh, that smells good!', 'Warm! Warm! Warm!', 'Great job!', 'More sparks!'][Math.floor(Math.random() * 5)]);
     const gain = STICKS[kind].gain;
     // XP: what the wood is worth, doubled when the fire is Warm and tripled when it is Hot. Nothing is wasted.
     const mult = xpMultiplier(fire.level);
@@ -753,6 +790,7 @@ export default function Campfire3DPreview() {
         )}
       </div>
       {moving && !drag && !panel && <div className="c3-hint" aria-hidden="true">Drag a fire to move it</div>}
+      {say && !panel && <div ref={sayEl} className="c3-say" key={say.key} style={{ opacity: 0 }} role="status"><span>{say.text}</span></div>}
       {hint && fires.length > 0 && !moving && !drag && !panel && <div className="c3-hint" aria-hidden="true">Drag wood from the dock onto a fire</div>}
 
       {!placingId && !drag && shown.map((f) => { const n = f.burning?.length ?? 0; if (n === 0) return null; return (

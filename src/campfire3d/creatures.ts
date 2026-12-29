@@ -847,22 +847,39 @@ function cinder(ramp: string[]): Creature {
     head.rotation.z = Math.sin(t * 1.6) * 0.06;
     g.userData.bob = Math.abs(k) * 0.04;
   });
-  // pearl white with a faint rainbow sheen: a pale hue drifting with height and side, mostly white
-  const v = new THREE.Vector3(), c = new THREE.Color();
-  for (const m of b.body) {
-    const pos = m.geometry.attributes.position;
-    const colors = new Float32Array(pos.count * 3);
-    for (let i = 0; i < pos.count; i++) {
-      v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
-      const hue = (((v.y * 1.1 + v.x * 0.9 + v.z * 0.5) % 1) + 1) % 1;
-      c.setHSL(hue, 1, 0.8).lerp(WHITE, 0.5);
-      colors.set([c.r, c.g, c.b], i * 3);
-    }
-    m.geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  }
+  // pearl white with a rainbow that drifts over the body, a bright edge and a shine that sweeps across and twinkles
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 }, uOrigin: { value: new THREE.Vector3() } },
+    vertexShader: `varying vec3 vW; varying vec3 vN; varying vec3 vV;
+      void main() { vec4 wp = modelMatrix * vec4(position, 1.0); vW = wp.xyz; vN = normalize(mat3(modelMatrix) * normal); vec4 mv = viewMatrix * wp; vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform float uTime; uniform vec3 uOrigin; varying vec3 vW; varying vec3 vN; varying vec3 vV;
+      vec3 hsv(vec3 c) { vec4 K = vec4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0); vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www); return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y); }
+      void main() {
+        vec3 q = vW - uOrigin;
+        vec3 n = normalize(vN);
+        vec3 v = normalize(vV);
+        float h = fract(q.y * 1.1 + q.x * 0.9 + q.z * 0.5 + uTime * 0.12);
+        vec3 base = mix(vec3(0.97), hsv(vec3(h, 0.6, 1.0)), 0.34);
+        base *= 0.84 + 0.16 * dot(normalize(mat3(viewMatrix) * n), normalize(vec3(-0.4, 0.8, 0.5)));
+        float edge = pow(1.0 - clamp(dot(vec3(normalize(mat3(viewMatrix) * n)), vec3(0.0, 0.0, 1.0)), 0.0, 1.0), 2.2);
+        base += hsv(vec3(fract(h + 0.33 + uTime * 0.08), 0.55, 1.0)) * edge * 0.3;
+        float sweep = sin((q.y * 1.6 + q.x * 1.1) * 3.2 - uTime * 2.2);
+        base += vec3(1.0) * smoothstep(0.93, 1.0, sweep) * 0.22;
+        float g = fract(sin(dot(floor(q * 70.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+        base += vec3(1.0) * step(0.992, g) * (0.5 + 0.5 * sin(uTime * 6.0 + g * 60.0)) * 0.55;
+        gl_FragColor = vec4(min(base, vec3(1.0)), 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+  cr.setMaterial(mat);
+  const tick0 = cr.tick;
+  const dispose0 = cr.dispose;
+  const origin = new THREE.Vector3();
+  cr.tick = (t) => { tick0(t); mat.uniforms.uTime.value = t; g.getWorldPosition(origin); mat.uniforms.uOrigin.value.copy(origin); };
+  cr.dispose = () => { mat.dispose(); dispose0(); };
   return cr;
 }
-const WHITE = new THREE.Color(1, 1, 1);
 
 /** What the companion can be: Cinder, or any of the fire creatures. */
 export function buildPet(id: PetId, ramp: string[]): Creature {
