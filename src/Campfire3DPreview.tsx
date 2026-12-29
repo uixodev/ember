@@ -239,26 +239,41 @@ export default function Campfire3DPreview() {
       if (!c) continue;
       if (l.inView && l.ax > -20 && l.ax < window.innerWidth + 20) { c.style.transform = `translate(${l.ax.toFixed(1)}px, ${l.ay.toFixed(1)}px) translate(-50%, 4px)`; c.style.opacity = ''; c.style.pointerEvents = ''; } else { c.style.opacity = '0'; c.style.pointerEvents = 'none'; }
     }
-    // the thoughts hover right over their fire like speech bubbles, stacked upwards with the newest nearest the fire.
-    // A bubble you dragged keeps its own offset from there.
+    // the thoughts float around their fire like thought bubbles. Each one takes the first spot on a ring around the fire
+    // where it fits on the screen and does not cover another bubble of the same fire. A bubble you dragged keeps its own
+    // offset from its spot.
     if (bubbleEls.current.size) {
       const at = new Map(labels.map((l) => [l.id, l]));
+      const SPOTS = [-30, 210, 30, 150, -90, -62, 242, 0, 180, 62, 118]; // degrees on the ring: 0 is right, 90 is down
       const byFire = new Map<string, HTMLElement[]>();
       for (const el of bubbleEls.current.values()) { const k = el.dataset.fire ?? ''; const l = byFire.get(k); if (l) l.push(el); else byFire.set(k, [el]); }
+      const W = window.innerWidth;
       for (const [fireId, els] of byFire) {
         const l = at.get(fireId);
-        const show = !!l && l.inView && l.ax > -60 && l.ax < window.innerWidth + 60;
-        els.sort((x, y) => Number(y.dataset.slot) - Number(x.dataset.slot));
-        let y = l ? l.ay - 12 : 0;
+        els.sort((x, y) => Number(x.dataset.slot) - Number(y.dataset.slot));
+        if (!l || !l.inView || l.ax < -60 || l.ax > W + 60) { for (const el of els) { el.style.opacity = '0'; el.style.pointerEvents = 'none'; } continue; }
+        const tall = Math.max(44, l.y - l.ay);
+        const cx = l.ax, cy = l.ay + tall * 0.45;
+        const rx = Math.max(46, tall * 0.55), ry = Math.max(38, tall * 0.5);
+        const placed: { x: number; y: number; w: number; h: number }[] = [];
         for (const el of els) {
-          if (!l || !show) { el.style.opacity = '0'; el.style.pointerEvents = 'none'; continue; }
           const w = el.offsetWidth || 120, h = el.offsetHeight || 36;
-          y -= h;
-          const x = Math.max(8, Math.min(window.innerWidth - w - 8, l.ax - w / 2));
-          el.style.transform = `translate(${(x + Number(el.dataset.dx ?? 0)).toFixed(1)}px, ${(y + Number(el.dataset.dy ?? 0)).toFixed(1)}px)`;
+          let best: { x: number; y: number; side: string } | null = null;
+          for (const deg of SPOTS) {
+            const a = (deg * Math.PI) / 180, c = Math.cos(a);
+            const px = cx + c * rx, py = cy + Math.sin(a) * ry;
+            const side = c > 0.2 ? 'r' : c < -0.2 ? 'l' : 't';
+            const x = side === 'r' ? px : side === 'l' ? px - w : px - w / 2;
+            const y = side === 't' ? py - h : py - h / 2;
+            if (x < 4 || x + w > W - 4 || y < 56) continue;
+            if (placed.some((q) => x < q.x + q.w + 6 && x + w + 6 > q.x && y < q.y + q.h + 6 && y + h + 6 > q.y)) continue;
+            best = { x, y, side }; break;
+          }
+          if (!best) { const x = Math.max(4, Math.min(W - w - 4, cx - w / 2)); best = { x, y: cy - ry - h - placed.length * (h + 6), side: 't' }; }
+          placed.push({ x: best.x, y: best.y, w, h });
+          el.dataset.side = best.side;
+          el.style.transform = `translate(${(best.x + Number(el.dataset.dx ?? 0)).toFixed(1)}px, ${(best.y + Number(el.dataset.dy ?? 0)).toFixed(1)}px)`;
           el.style.opacity = ''; el.style.pointerEvents = '';
-          el.style.setProperty('--tail', `${Math.max(14, Math.min(w - 14, l.ax - x)).toFixed(0)}px`);
-          y -= 6;
         }
       }
     }
@@ -732,13 +747,14 @@ export default function Campfire3DPreview() {
         const total = f.thoughts?.length ?? 0;
         return (
           <button key={`${f.area.id}${t.id}`} type="button" ref={(el) => { const k = `${f.area.id}|${t.id}`; if (el) bubbleEls.current.set(k, el); else bubbleEls.current.delete(k); }}
-            className={`c3-bubble ${t.look ?? 'glass'}${isPeek ? ' peek' : ' pinned'}`} style={{ opacity: 0 }}
-            data-fire={f.area.id} data-slot={slot} data-last={slot === bl.length - 1 ? '1' : ''} data-dx={t.dx ?? 0} data-dy={t.dy ?? 0}
+            className={`c3-bubble ${t.look ?? 'glass'}${isPeek ? ' peek' : ' pinned'}`}
+            data-fire={f.area.id} data-slot={slot} data-dx={t.dx ?? 0} data-dy={t.dy ?? 0} style={{ opacity: 0, ['--d' as string]: `${(slot * 0.7).toFixed(1)}s` }}
             aria-label={isPeek ? `${total} ${total === 1 ? 'thought' : 'thoughts'}. Newest: ${t.text}. Tap to read them` : `Pinned thought: ${t.text}. Tap to edit, drag to move`}
             onClick={isPeek ? () => { setSel(f.area.id); setThoughtsOf(f.area.id); } : undefined}
             onPointerDown={isPeek ? undefined : (e) => dragBubble(e, f.area.id, t.id, () => { setSel(f.area.id); setThoughtEdit({ fireId: f.area.id, id: t.id }); })}>
             <span>{t.text}</span>
             {isPeek && total > 1 && <em>{total}</em>}
+            <i className="bb-dot a" aria-hidden="true" /><i className="bb-dot b" aria-hidden="true" />
           </button>
         );
       }); })}
