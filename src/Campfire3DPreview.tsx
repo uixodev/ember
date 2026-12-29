@@ -1004,11 +1004,6 @@ export default function Campfire3DPreview() {
                 <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z" fill="none" stroke="currentColor" strokeWidth="2.200" strokeLinejoin="round" /></svg>
                 {(chosen.thoughts?.length ?? 0) > 0 && <b className="c3-act-n">{chosen.thoughts!.length}</b>}
               </button>
-              {(chosen.burning?.length ?? 0) > 0 && (
-                <button type="button" className={`c3-act burn-count${panel === 'burning' ? ' on' : ''}`} aria-expanded={panel === 'burning'} aria-label={`${chosen.burning!.length} tasks burning`} onClick={() => togglePanel('burning')}>
-                  {chosen.burning!.length}
-                </button>
-              )}
               <button type="button" className="c3-act" onClick={() => togglePanel('customise')}>Customise</button>
             </div>
           </div>
