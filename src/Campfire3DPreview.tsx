@@ -384,6 +384,10 @@ export default function Campfire3DPreview() {
     setEvents((all) => [...all, { id: Date.now(), areaId: fire.area.id, areaName: fire.area.name, swatch: PALETTES[fire.color].swatch, at: Date.now(), note, minutes, gain, xp: earned }]);
   };
 
+  // change what a task says and when it is due
+  const updateTask = (fireId: string, taskId: string, patch: { note: string; due: string | undefined }) =>
+    setFires((all) => all.map((f) => (f.area.id !== fireId ? f : { ...f, burning: f.burning?.map((b) => { if (b.id !== taskId) return b; const { due: _old, ...rest } = b; return { ...rest, note: patch.note, ...(patch.due ? { due: patch.due } : {}) }; }) })));
+
   // Tick a task done: now the wood really burns up, and the fire gets everything the feeding is worth.
   const finishTask = (fireId: string, taskId: string) => {
     const fire = shown.find((f) => f.area.id === fireId);
@@ -732,7 +736,7 @@ export default function Campfire3DPreview() {
         )}
 
         {panel === 'burning' && chosen && (
-          <BurningPanel onDue={(id, due) => setFires((all) => all.map((f) => (f.area.id !== chosen.area.id ? f : { ...f, burning: f.burning?.map((b) => { if (b.id !== id) return b; const { due: _old, ...rest } = b; return due ? { ...rest, due } : rest; }) })))} onEdit={(id, note) => setFires((all) => all.map((f) => (f.area.id !== chosen.area.id ? f : { ...f, burning: f.burning?.map((b) => (b.id === id ? { ...b, note } : b)) })))} icons={icons} fireName={chosen.area.name} tasks={chosen.burning ?? []} now={clock.getTime()} onClose={() => setPanel(null)} onDone={(id) => finishTask(chosen.area.id, id)} onReorder={(ids) => setFires((all) => all.map((f) => (f.area.id !== chosen.area.id ? f : { ...f, burning: ids.map((id) => f.burning?.find((b) => b.id === id)).filter((b): b is NonNullable<typeof b> => !!b) })))} />
+          <BurningPanel onChange={(id, patch) => updateTask(chosen.area.id, id, patch)} icons={icons} fireName={chosen.area.name} tasks={chosen.burning ?? []} now={clock.getTime()} onClose={() => setPanel(null)} onDone={(id) => finishTask(chosen.area.id, id)} onReorder={(ids) => setFires((all) => all.map((f) => (f.area.id !== chosen.area.id ? f : { ...f, burning: ids.map((id) => f.burning?.find((b) => b.id === id)).filter((b): b is NonNullable<typeof b> => !!b) })))} />
         )}
 
         {panel === 'cool' && chosen && (
@@ -935,7 +939,7 @@ export default function Campfire3DPreview() {
         <TasksScreen
           now={clock.getTime()} icons={icons}
           rows={shown.flatMap((f) => (f.burning ?? []).map((task) => ({ fireId: f.area.id, fireName: f.area.name, swatch: PALETTES[f.color].swatch, frozen: f.frozen, task })))}
-          onDone={(fireId, id) => finishTask(fireId, id)}
+          onDone={(fireId, id) => finishTask(fireId, id)} onChange={updateTask}
           onOpen={(id) => { setTasksOpen(false); setSel(id); setFocusId(id); setPanel('burning'); }}
           onClose={() => setTasksOpen(false)}
         />

@@ -4,15 +4,17 @@ import { byDeadline, daysLeft, dueText, sinceText, type Burning } from './burnin
 import { dayKeyOf, monthGrid, shiftMonth } from './calendar';
 import { STICKS, type StickKind } from './sticks';
 import { WoodPic } from './BurningPanel';
+import { TaskEditor } from './TaskEditor';
 
 export interface TaskRow { fireId: string; fireName: string; swatch: string; frozen?: boolean; task: Burning }
 
 /** Every task in progress, from every fire: as a list, or on a calendar by deadline. */
-export function TasksScreen({ rows, icons, now, onDone, onOpen, onClose }: {
+export function TasksScreen({ rows, icons, now, onDone, onChange, onOpen, onClose }: {
   rows: TaskRow[];
   icons: Partial<Record<StickKind, string>>;
   now: number;
   onDone: (fireId: string, id: string) => void;
+  onChange: (fireId: string, id: string, patch: { note: string; due: string | undefined }) => void;
   onOpen: (fireId: string) => void;
   onClose: () => void;
 }) {
@@ -20,6 +22,7 @@ export function TasksScreen({ rows, icons, now, onDone, onOpen, onClose }: {
   const [fire, setFire] = useState<string | null>(null);
   const [month, setMonth] = useState(() => ({ year: new Date(now).getFullYear(), month: new Date(now).getMonth() }));
   const [picked, setPicked] = useState<string | null>(null);
+  const [editing, setEditing] = useState<{ fireId: string; id: string } | null>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
@@ -50,7 +53,7 @@ export function TasksScreen({ rows, icons, now, onDone, onOpen, onClose }: {
         <button type="button" role="checkbox" aria-checked="false" className="bn-box" disabled={r.frozen} aria-label={`Mark done: ${r.task.note || STICKS[r.task.kind].name}`} onClick={() => onDone(r.fireId, r.task.id)}>
           <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.500 4.500 4.500L19 7" stroke="currentColor" strokeWidth="3.600" strokeLinecap="round" strokeLinejoin="round" fill="none" /></svg>
         </button>
-        <button type="button" className="tk-main" onClick={() => onOpen(r.fireId)} aria-label={`Open ${r.fireName || 'the fire'}`}>
+        <button type="button" className="tk-main" onClick={() => setEditing({ fireId: r.fireId, id: r.task.id })} aria-label={`Edit: ${r.task.note || 'task'}`}>
           <b>{r.task.note || 'No description'}</b>
           <span className="tk-meta">
             <i className="tk-dot" style={{ background: r.swatch }} aria-hidden="true" />{r.fireName || 'Unnamed fire'}
@@ -127,6 +130,10 @@ export function TasksScreen({ rows, icons, now, onDone, onOpen, onClose }: {
           </div>
         </>
       )}
+      {(() => {
+        const e = editing && rows.find((r) => r.fireId === editing.fireId && r.task.id === editing.id);
+        return e ? <TaskEditor task={e.task} fireName={e.fireName} now={now} onSave={(patch) => { onChange(e.fireId, e.task.id, patch); setEditing(null); }} onOpenFire={() => onOpen(e.fireId)} onClose={() => setEditing(null)} /> : null;
+      })()}
     </div>
   );
 }

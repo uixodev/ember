@@ -684,3 +684,25 @@ button.c3-line { padding: 0; min-height: 28px; margin: 0; }
 .bn-due input:not([value=""]) { }
 .bn-text small strong { color: #fff; font-weight: 700; }
 .bn-text small strong.bn-late { color: #FF9C9C; }
+
+/* ---- one place to edit a task ---- */
+.te-back { position: fixed; inset: 0; z-index: 400; display: flex; align-items: flex-end; justify-content: center; background: rgba(10, 8, 40, .6); }
+.te-card { width: 100%; max-width: 460px; box-sizing: border-box; display: grid; gap: 14px; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); border-radius: 24px 24px 0 0; background: #2F2A8F; color: #fff; text-align: left; }
+.te-card header { display: flex; align-items: center; justify-content: space-between; }
+.te-card header b { font: 800 20px/1.2 var(--font); }
+.te-sub { margin: -8px 0 0; font: 500 13px/1.3 var(--font); color: var(--ink-2); }
+.te-field { display: grid; gap: 8px; border: 0; padding: 0; margin: 0; }
+.te-field > span { font: 700 13px/1 var(--font); color: var(--ink-2); }
+.te-field textarea, .te-field input[type=date] { box-sizing: border-box; width: 100%; padding: 12px 14px; border: 0; border-radius: 14px; background: rgba(15, 12, 60, .55); color: #fff; font: 600 16px/1.3 var(--font); resize: none; color-scheme: dark; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .22); outline: none; }
+.te-field input[type=date] { min-height: 48px; }
+.te-field textarea:focus, .te-field input[type=date]:focus { box-shadow: inset 0 0 0 2px #fff; }
+.te-quick { display: flex; flex-wrap: wrap; gap: 8px; }
+.te-chip { min-height: 40px; padding: 0 14px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .12); color: #fff; font: 650 14px/1 var(--font); cursor: pointer; }
+.te-chip.on { background: #fff; color: #2F2A8F; }
+.te-actions { display: grid; gap: 8px; }
+.te-save { min-height: 52px; border: 0; border-radius: 999px; background: #fff; color: #2F2A8F; font: 800 16px/1 var(--font); cursor: pointer; }
+.te-save:disabled { opacity: .4; }
+.te-ghost { min-height: 44px; border: 0; border-radius: 999px; background: none; color: #fff; font: 650 14px/1 var(--font); cursor: pointer; text-decoration: underline; }
+.bn-title { display: grid; gap: 3px; border: 0; background: none; color: inherit; font: inherit; text-align: left; padding: 0; cursor: pointer; min-width: 0; }
+.bn-title b { font: 700 15px/1.25 var(--font); overflow-wrap: anywhere; }
+.bn-edit-hint { font: 650 12px/1 var(--font); color: #fff; opacity: .6; text-decoration: underline; }
