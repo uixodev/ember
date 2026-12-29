@@ -1,3 +1,4 @@
+import { journalFrom, type JournalEntry } from './journal';
 import { ashFrom, burningFrom, type Ashed, type Burning } from './burning';
 import type { Area } from '../model/types';
 import { CREATURE_IDS, type CreatureId } from './creatures';
@@ -37,7 +38,7 @@ export interface Fire {
   ash?: Ashed[];
 }
 
-export interface Saved { fires: Fire[]; events: LogEvent[]; collection: Collection; /** Gems still lying on the ground, waiting to be picked up. */ ground: GroundGem[] }
+export interface Saved { fires: Fire[]; events: LogEvent[]; collection: Collection; /** Gems still lying on the ground, waiting to be picked up. */ ground: GroundGem[]; /** The journal: one entry per day. */ journal: JournalEntry[] }
 
 const REAL_KEY = 'ember:campfire:v1';
 const TEST_KEY = 'ember:campfire:test:v1';
@@ -125,7 +126,7 @@ export function parseSaved(text: string): Saved | null {
     const fires = d.fires.map(fireFrom).filter((f): f is Fire => f !== null).slice(0, MAX_FIRES);
     const events = (Array.isArray(d.events) ? d.events : []).map(eventFrom).filter((e): e is LogEvent => e !== null).slice(-2000);
     withXp(fires, events);
-    return { fires, events, collection: collectionFrom((d as { collection?: unknown }).collection, fires, events), ground: groundFrom((d as { ground?: unknown }).ground) };
+    return { fires, events, collection: collectionFrom((d as { collection?: unknown }).collection, fires, events), ground: groundFrom((d as { ground?: unknown }).ground), journal: journalFrom((d as { journal?: unknown }).journal) };
   } catch {
     return null;
   }
@@ -138,11 +139,11 @@ export function loadSaved(): { data: Saved; problem: boolean } {
       text = window.localStorage.getItem(REAL_KEY);
       if (text !== null) window.localStorage.setItem(TEST_KEY, text);
     }
-    if (text === null) return { data: { fires: [], events: [], collection: emptyCollection(), ground: [] }, problem: false };
+    if (text === null) return { data: { fires: [], events: [], collection: emptyCollection(), ground: [], journal: [] }, problem: false };
     const data = parseSaved(text);
-    return data ? { data, problem: false } : { data: { fires: [], events: [], collection: emptyCollection(), ground: [] }, problem: true };
+    return data ? { data, problem: false } : { data: { fires: [], events: [], collection: emptyCollection(), ground: [], journal: [] }, problem: true };
   } catch {
-    return { data: { fires: [], events: [], collection: emptyCollection(), ground: [] }, problem: true };
+    return { data: { fires: [], events: [], collection: emptyCollection(), ground: [], journal: [] }, problem: true };
   }
 }
 
@@ -192,5 +193,5 @@ export function fromClassic(text: string): Saved | null {
     return [{ id: now + i, areaId: f.area.id, areaName: f.area.name, swatch: PALETTES[f.color].swatch, at: e.at, note: (e.note ?? '').slice(0, 160), minutes: Math.round(Math.max(1, Math.min(1440, e.minutes ?? 5))), gain: e.type === 'big' ? 100 : 10 }];
   }).slice(-2000);
   withXp(fires, events);
-  return { fires, events, collection: collectionFrom(null, fires, events), ground: [] };
+  return { fires, events, collection: collectionFrom(null, fires, events), ground: [], journal: [] };
 }

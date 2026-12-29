@@ -711,3 +711,27 @@ button.c3-line { padding: 0; min-height: 28px; margin: 0; }
 .ash-row .tk-main { cursor: default; }
 .ash-again { flex: none; min-height: 44px; padding: 0 12px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .14); color: #fff; font: 650 13px/1 var(--font); cursor: pointer; }
 .ash-row .wood-pic { filter: brightness(1.2) grayscale(.6); opacity: .8; }
+
+/* ---- journal ---- */
+.jr-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.jr-nav b { font: 800 17px/1.2 var(--font); text-align: center; }
+.jr-nav button { width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .1); color: #fff; font: 700 22px/1 var(--font); cursor: pointer; }
+.jr-nav button:disabled { opacity: .3; }
+.jr-field { display: grid; gap: 8px; margin-bottom: 14px; }
+.jr-field > span { font: 700 13px/1 var(--font); color: var(--ink-2); }
+.jr-field textarea { box-sizing: border-box; width: 100%; padding: 12px 14px; border: 0; border-radius: 14px; background: rgba(15, 12, 60, .55); color: #fff; font: 550 16px/1.4 var(--font); resize: none; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .2); outline: none; }
+.jr-field textarea:focus { box-shadow: inset 0 0 0 2px #fff; }
+.jr-tags { display: flex; flex-wrap: wrap; gap: 8px; }
+.jr-state { margin: 0; font: 500 12px/1 var(--font); color: var(--ink-2); }
+.jr-total { margin: 0 0 10px; font: 650 14px/1.4 var(--font); }
+.jr-daysrow { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 14px; text-align: center; }
+.jr-daysrow span { padding: 8px 0; border-radius: 10px; background: rgba(255, 255, 255, .06); font: 700 12px/1 var(--font); color: var(--ink-2); }
+.jr-daysrow span.on { background: #fff; color: #2F2A8F; }
+.jr-fire { padding: 12px 14px; margin-bottom: 10px; border-radius: 16px; background: rgba(255, 255, 255, .08); display: grid; gap: 6px; }
+.jr-fire h3 { margin: 0; display: flex; align-items: center; gap: 8px; font: 750 16px/1.2 var(--font); }
+.jr-fire h3 i { width: 10px; height: 10px; border-radius: 50%; }
+.jr-fire p { margin: 0; font: 500 13px/1.3 var(--font); color: var(--ink-2); }
+.jr-quiet { font-style: italic; }
+.jr-note { display: grid; gap: 4px; text-align: left; border: 0; border-radius: 12px; padding: 8px 10px; background: rgba(15, 12, 60, .4); color: #fff; font: 500 14px/1.35 var(--font); cursor: pointer; }
+.jr-note small { font: 700 11px/1 var(--font); color: var(--ink-2); }
+.jr-note b { font-weight: 750; }

@@ -13,6 +13,8 @@ import { TIERS, WOOD_XP, levelOfXp, progressInLevel, tierOfLevel, xpMultiplier, 
 import { CollectionScreen } from './campfire3d/CollectionScreen';
 import { RankingScreen } from './campfire3d/RankingScreen';
 import { TasksScreen } from './campfire3d/TasksScreen';
+import { JournalScreen } from './campfire3d/JournalScreen';
+import { saveEntry, type JournalEntry } from './campfire3d/journal';
 import { addAsh, addBurning, finishBurning, relightAsh } from './campfire3d/burning';
 import { BurningPanel, WoodPic } from './campfire3d/BurningPanel';
 import { Gem } from './campfire3d/Gem';
@@ -110,6 +112,8 @@ export default function Campfire3DPreview() {
   const [events, setEvents] = useState<LogEvent[]>(() => stored.data.events);
   const [collection, setCollection] = useState<Collection>(() => stored.data.collection);
   const [ground, setGround] = useState<GroundGem[]>(() => stored.data.ground);
+  const [journal, setJournal] = useState<JournalEntry[]>(() => stored.data.journal);
+  const [journalOpen, setJournalOpen] = useState(false);
   const gemTapRef = useRef<(id: string) => void>(() => undefined);
   const frozenRef = useRef<Set<string>>(new Set());
   const [collectOpen, setCollectOpen] = useState(false);
@@ -118,12 +122,12 @@ export default function Campfire3DPreview() {
   const [cloudEmail, setCloudEmail] = useState('');
   const [cloudPassword, setCloudPassword] = useState('');
   const [pwDone, setPwDone] = useState(false);
-  const savedVersion = useMemo(() => [fires, events, collection, ground], [fires, events, collection, ground]);
-  const cloud = useCloud(!SANDBOX, () => ({ fires, events, collection, ground }), (d) => { setFires(d.fires); setEvents(d.events); setCollection(d.collection); setGround(d.ground); setSel(d.fires[0]?.area.id ?? null); }, savedVersion);
+  const savedVersion = useMemo(() => [fires, events, collection, ground, journal], [fires, events, collection, ground, journal]);
+  const cloud = useCloud(!SANDBOX, () => ({ fires, events, collection, ground, journal }), (d) => { setJournal(d.journal); setFires(d.fires); setEvents(d.events); setCollection(d.collection); setGround(d.ground); setSel(d.fires[0]?.area.id ?? null); }, savedVersion);
   const [creatureIcons, setCreatureIcons] = useState<Partial<Record<CreatureId, string>>>({});
   const [styleIcons, setStyleIcons] = useState<Partial<Record<FireStyle, string>>>({});
   const [toast, setToast] = useState<{ key: number; text: string; gem?: GemDrop } | null>(null);
-  useEffect(() => { setSaveFailed(!save({ fires, events, collection, ground })); }, [fires, events, collection, ground]);
+  useEffect(() => { setSaveFailed(!save({ fires, events, collection, ground, journal })); }, [fires, events, collection, ground, journal]);
   useEffect(() => { if (!toast) return; const t = window.setTimeout(() => setToast(null), 4200); return () => window.clearTimeout(t); }, [toast]);
   const [logOpen, setLogOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
@@ -448,7 +452,7 @@ export default function Campfire3DPreview() {
   const patch = (change: Partial<Fire>) => { if (chosen) setFires((all) => all.map((f) => (f.area.id === chosen.area.id ? { ...f, ...change } : f))); };
   const [confirmReset, setConfirmReset] = useState(false);
   const exportData = () => {
-    const url = URL.createObjectURL(new Blob([toJson({ fires, events, collection, ground })], { type: 'application/json' }));
+    const url = URL.createObjectURL(new Blob([toJson({ fires, events, collection, ground, journal })], { type: 'application/json' }));
     const a = document.createElement('a');
     a.href = url; a.download = `ember-campfires-${new Date().toISOString().slice(0, 10)}.json`; a.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -460,7 +464,7 @@ export default function Campfire3DPreview() {
     file.text().then((text) => {
       const data = parseSaved(text) ?? fromClassic(text);
       if (!data) { window.alert('That file is not an Ember backup.'); return; }
-      setFires(data.fires); setEvents(data.events); setCollection(data.collection); setGround(data.ground); setSel(data.fires[0]?.area.id ?? null); setPanel(null);
+      setFires(data.fires); setEvents(data.events); setCollection(data.collection); setGround(data.ground); setJournal(data.journal); setSel(data.fires[0]?.area.id ?? null); setPanel(null);
     }).catch(() => window.alert('Could not read that file.'));
   };
   const loadSample = () => {
@@ -468,7 +472,7 @@ export default function Campfire3DPreview() {
     setFires(SAMPLE.slice(0, 5).map((f) => ({ ...f, since: t })));
     setSel(SAMPLE[0].area.id); setPanel(null);
   };
-  const eraseAll = () => { setFires([]); setEvents([]); setCollection(emptyCollection()); setGround([]); setSel(null); setPanel(null); setConfirmReset(false); play('delete'); };
+  const eraseAll = () => { setFires([]); setEvents([]); setCollection(emptyCollection()); setGround([]); setJournal([]); setSel(null); setPanel(null); setConfirmReset(false); play('delete'); };
   // Coming back after a while in the background the screen can be stale or the 3D view frozen: bring the heat up to
   // date, and after a few minutes away start fresh (everything is already saved) unless something is being filled in.
   const busy = useRef(false);
@@ -628,6 +632,9 @@ export default function Campfire3DPreview() {
         </button>
         <button type="button" className="c3-round" aria-label="Tasks" onClick={() => { setTasksOpen(true); setToolsOpen(false); }}>
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3" fill="none" stroke="currentColor" strokeWidth="2.200" /><path d="M4 10h16M8 3v4M16 3v4M8.500 15l2.500 2.500 4.500-4.500" fill="none" stroke="currentColor" strokeWidth="2.200" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        </button>
+        <button type="button" className="c3-round" aria-label="Journal" onClick={() => { setJournalOpen(true); setToolsOpen(false); }}>
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h11a2 2 0 0 1 2 2v14H8a2 2 0 0 1-2-2V4Z" fill="none" stroke="currentColor" strokeWidth="2.200" strokeLinejoin="round" /><path d="M6 18a2 2 0 0 1 2-2h11M10 8h6M10 12h4" fill="none" stroke="currentColor" strokeWidth="2.200" strokeLinecap="round" /></svg>
         </button>
         <button type="button" className="c3-round" aria-label="Gems" onClick={() => { setCollectOpen(true); setToolsOpen(false); }}>
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 20 9 12 21 4 9Z" fill="none" stroke="currentColor" strokeWidth="2.200" strokeLinejoin="round" /><path d="M4 9h16M9 9l3 12 3-12M9 9l3-6 3 6" fill="none" stroke="currentColor" strokeWidth="1.600" strokeLinejoin="round" /></svg>
@@ -943,6 +950,16 @@ export default function Campfire3DPreview() {
           rows={shown.map((f) => ({ id: f.area.id, name: f.area.name, swatch: PALETTES[f.color].swatch, level: f.lvl, tier: f.tier, xp: f.xp, heat: f.pct, frozen: f.frozen, ruined: f.ruin >= 1 }))}
           onPick={(id) => { setRankOpen(false); setSel(id); setFocusId(id); }}
           onClose={() => setRankOpen(false)}
+        />
+      )}
+      {journalOpen && (
+        <JournalScreen
+          now={clock.getTime()} journal={journal}
+          fires={shown.map((f) => ({ id: f.area.id, name: f.area.name, swatch: PALETTES[f.color].swatch }))}
+          events={events}
+          ash={shown.flatMap((f) => (f.ash ?? []).map((a) => ({ fireId: f.area.id, doneAt: a.doneAt })))}
+          onSave={(day, patch) => setJournal((all) => saveEntry(all, day, patch, Date.now()))}
+          onClose={() => setJournalOpen(false)}
         />
       )}
       {tasksOpen && (
