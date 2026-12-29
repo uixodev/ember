@@ -193,7 +193,10 @@ export class CampfireWorld {
   private insetBottom = 0;
   private targetTop = 0;
   private targetBottom = 0;
+  private insetRight = 0;
+  private targetRight = 0;
   private lastOffset = NaN;
+  private lastOffsetX = NaN;
   private ro: ResizeObserver;
   private io: IntersectionObserver;
 
@@ -527,7 +530,7 @@ export class CampfireWorld {
   isInView(x: number, z: number): boolean {
     const v = new THREE.Vector3(x, 0.4, z).project(this.camera);
     const px = (v.x * 0.5 + 0.5) * this.width, py = (-v.y * 0.5 + 0.5) * this.height;
-    return v.z < 1 && px > 40 && px < this.width - 40 && py > this.insetTop + 20 && py < this.height - this.insetBottom - 10;
+    return v.z < 1 && px > 40 && px < this.width - this.insetRight - 40 && py > this.insetTop + 20 && py < this.height - this.insetBottom - 10;
   }
 
   /** Where on the ground the middle of what you are looking at lies. */
@@ -583,13 +586,16 @@ export class CampfireWorld {
   // ---- public controls ------------------------------------------------------------------------
 
   /** Space covered by controls at the top and bottom, so the fires sit in the free middle. */
-  setInsets(top: number, bottom: number): void { this.targetTop = top; this.targetBottom = bottom; }
+  /** `right` is the width of a side panel (wide screens): the scene is centred in what is left of the window. */
+  setInsets(top: number, bottom: number, right = 0): void { this.targetTop = top; this.targetBottom = bottom; this.targetRight = right; }
 
   private applyOffset(force = false): void {
     const y = (this.insetBottom - this.insetTop) / 2;
-    if (!force && Math.abs(y - this.lastOffset) < 0.3) return;
+    const x = this.insetRight / 2;
+    if (!force && Math.abs(y - this.lastOffset) < 0.3 && Math.abs(x - this.lastOffsetX) < 0.3) return;
     this.lastOffset = y;
-    this.camera.setViewOffset(this.width, this.height, 0, y, this.width, this.height);
+    this.lastOffsetX = x;
+    this.camera.setViewOffset(this.width, this.height, x, y, this.width, this.height);
   }
 
   setSelected(id: string | null): void { this.selected = id; }
@@ -1112,6 +1118,7 @@ export class CampfireWorld {
     this.elapsed += dt;
     this.insetTop = damp(this.insetTop, this.targetTop, 7, dt);
     this.insetBottom = damp(this.insetBottom, this.targetBottom, 7, dt);
+    this.insetRight = damp(this.insetRight, this.targetRight, 7, dt);
     this.applyOffset();
     this.holoMat.uniforms.uTime.value = this.elapsed;
     this.update(dt, this.elapsed);

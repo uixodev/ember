@@ -235,14 +235,19 @@ export default function Campfire3DPreview() {
     const measure = () => {
       const bottom = bottomRef.current?.offsetHeight ?? 0;
       stageRef.current?.style.setProperty('--c3-bottom', `${bottom}px`);
-      worldRef.current?.setInsets(topRef.current?.offsetHeight ?? 0, bottom);
+      // on a wide screen a panel opens as a drawer on the right: the scene is then centred in what is left
+      const drawer = window.matchMedia('(min-width: 900px)').matches ? stageRef.current?.querySelector('.c3-panel') : null;
+      worldRef.current?.setInsets(topRef.current?.offsetHeight ?? 0, bottom, drawer ? drawer.getBoundingClientRect().width + 40 : 0);
     };
+    measureRef.current = measure;
     measure();
     const ro = new ResizeObserver(measure);
     if (topRef.current) ro.observe(topRef.current);
     if (bottomRef.current) ro.observe(bottomRef.current);
-    return () => ro.disconnect();
+    window.addEventListener('resize', measure);
+    return () => { ro.disconnect(); window.removeEventListener('resize', measure); };
   }, [failed]);
+  const measureRef = useRef<() => void>(() => undefined);
 
   // every creature is open: "auto" gives each fire its own
   const resolveCreature = (c: Fire['creature'], id: string): CreatureId | 'none' => (c === 'none' ? 'none' : c !== 'auto' ? c : autoCreature(id));
@@ -425,6 +430,7 @@ export default function Campfire3DPreview() {
     setSel(f.area.id); setTab('size'); setPanel(null); setHint(false); setToolsOpen(false);
     setPlacingId(f.area.id); setMoving(true);
   };
+  useEffect(() => { const t = window.setTimeout(() => measureRef.current(), 30); return () => window.clearTimeout(t); }, [panel, placingId]);
   const finishPlacing = (keep: boolean) => {
     const id = placingId;
     setPlacingId(null); setMoving(false);
@@ -468,7 +474,7 @@ export default function Campfire3DPreview() {
     if (panel === 'customise' && sel) { worldRef.current?.focusFire(sel); wasCustomising.current = true; }
     else if (wasCustomising.current && panel !== 'customise') { wasCustomising.current = false; worldRef.current?.flyTo(VIEWS[viewIndex.current]); }
   }, [panel, sel]);
-  const togglePanel = (p: Exclude<Panel, null>) => setPanel((cur) => (cur === p ? null : p));
+  const togglePanel = (p: Exclude<Panel, null>) => { setToolsOpen(false); setPanel((cur) => (cur === p ? null : p)); };
 
   return (
     <div className="c3-app" ref={stageRef}>

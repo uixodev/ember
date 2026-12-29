@@ -487,3 +487,50 @@ button.c3-line { padding: 0; min-height: 28px; margin: 0; }
 .c3-linkbtn:disabled { opacity: .4; }
 .c3-setpw { display: flex; gap: 8px; }
 .c3-setpw input { flex: 1; min-width: 0; }
+
+/* =============================== Desktop: a wide window ===============================
+   Phones keep the one-column layout above. From 900px wide the scene fills the window, the cards sit as a floating
+   bar at the bottom, and the panels (customise, cool, options) open as a drawer on the right. */
+@media (min-width: 900px) {
+  #root { max-width: none; }
+  .c3-app { max-width: none; }
+  .c3-top { padding: 22px 28px 8px; }
+  .c3-title h1 { font-size: 34px; }
+  .c3-state { font-size: 15px; padding: 7px 14px 7px 10px; }
+  .c3-head { right: 28px; top: 20px; }
+  .c3-refresh { right: 90px; top: 20px; }
+  .c3-tools .c3-round, .c3-refresh { cursor: pointer; }
+  .c3-round:hover { background: rgba(255, 255, 255, .16); }
+  .c3-round.on:hover, .c3-tools.open .c3-toggle:hover { background: #fff; }
+  .c3-refresh:hover { background: rgba(60, 53, 150, .95); }
+  .c3-hint { top: 28px !important; }
+
+  /* the bottom stack: one floating bar, centred */
+  .c3-bottom { left: 0; right: 0; margin: 0 auto; width: min(760px, calc(100% - 64px)); padding: 0 0 24px; gap: 10px; }
+  .c3-focus.compact { padding: 12px 14px 12px 20px; gap: 16px; }
+  .c3-focus.compact .c3-stats { gap: 14px; }
+  .c3-line .c3-meter.heat, .c3-line .c3-meter.xp, .c3-stat .c3-meter.xp { height: 12px; }
+  .c3-dock { padding: 10px; gap: 10px; }
+  .c3-slot { min-height: 110px; }
+  .c3-slot-img { height: 54px; }
+  .c3-place { padding: 18px; }
+
+  /* panels: a drawer on the right, below the top bar */
+  .c3-panel { position: fixed; right: 28px; top: 96px; bottom: auto; width: 400px; max-height: calc(100dvh - 96px - 28px); overflow-y: auto; overscroll-behavior: contain; z-index: 130; border-radius: 26px; padding: 18px; background: rgba(30, 26, 100, .94); }
+  .c3-panel[aria-label="More options"] { max-height: calc(100dvh - 96px - 28px); }
+  .c3-picks { max-height: none; grid-template-columns: repeat(3, 1fr); }
+  .c3-toast { left: 0; right: 0; margin: 0 auto; width: fit-content; max-width: 560px; bottom: calc(var(--c3-bottom, 220px) + 34px); }
+  .c3-tip { left: 12px; right: 12px; }
+
+  /* sheets become centred dialogs instead of rising from the bottom */
+  .sheet-scrim { align-items: center; }
+  .sheet { width: 480px; max-height: min(86dvh, 760px); margin: 0; }
+  .cl-screen { inset: 28px calc(50% - 380px); border-radius: 30px; box-shadow: none; }
+  .c3-menu-item:hover, .c3-act:hover, .c3-pill:hover, .chip:hover, .c3-pick:hover, .cl-gem:hover, .log-chip:hover, .cal-day:hover { filter: brightness(1.12); }
+  .c3-act.primary:hover { filter: none; background: #F1EEFF; }
+}
+
+/* the same bar, but only a little wider: tablets */
+@media (min-width: 600px) and (max-width: 899px) {
+  .c3-app { max-width: 600px; }
+}
