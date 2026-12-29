@@ -834,7 +834,7 @@ function cinder(ramp: string[]): Creature {
   b.add(tail, sph(0.05), 0, 0.1, -0.1);
   b.add(tail, sph(0.04), 0, 0.2, -0.12);
   const tip = b.add(tail, cone(0.05, 0.18), 0, 0.22, -0.12);
-  return b.finish(ramp, (t) => {
+  const cr = b.finish(ramp, (t) => {
     const k = Math.sin(t * 7);
     feet[0].rotation.x = k * 0.5; feet[1].rotation.x = -k * 0.5;
     feet[0].position.y = 0.07 + Math.max(0, k) * 0.04; feet[1].position.y = 0.07 + Math.max(0, -k) * 0.04;
@@ -847,7 +847,22 @@ function cinder(ramp: string[]): Creature {
     head.rotation.z = Math.sin(t * 1.6) * 0.06;
     g.userData.bob = Math.abs(k) * 0.04;
   });
+  // pearl white with a faint rainbow sheen: a pale hue drifting with height and side, mostly white
+  const v = new THREE.Vector3(), c = new THREE.Color();
+  for (const m of b.body) {
+    const pos = m.geometry.attributes.position;
+    const colors = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
+      const hue = (((v.y * 1.1 + v.x * 0.9 + v.z * 0.5) % 1) + 1) % 1;
+      c.setHSL(hue, 1, 0.8).lerp(WHITE, 0.5);
+      colors.set([c.r, c.g, c.b], i * 3);
+    }
+    m.geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  }
+  return cr;
 }
+const WHITE = new THREE.Color(1, 1, 1);
 
 /** What the companion can be: Cinder, or any of the fire creatures. */
 export function buildPet(id: PetId, ramp: string[]): Creature {
