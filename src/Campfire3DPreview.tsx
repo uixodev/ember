@@ -12,7 +12,7 @@ import { Shield } from './campfire3d/Shield';
 import { TIERS, WOOD_XP, levelOfXp, progressInLevel, tierOfLevel, xpMultiplier, xpToReach, type Tier } from './campfire3d/mastery';
 import { CollectionScreen } from './campfire3d/CollectionScreen';
 import { RankingScreen } from './campfire3d/RankingScreen';
-import { addBurning, completionXp, finishBurning } from './campfire3d/burning';
+import { addBurning, finishBurning } from './campfire3d/burning';
 import { BurningPanel } from './campfire3d/BurningPanel';
 import { Gem } from './campfire3d/Gem';
 import { RARITIES, addGem, emptyCollection, recordFeed, rollGem, type Collection, type GemDrop } from './campfire3d/collection';
@@ -351,39 +351,16 @@ export default function Campfire3DPreview() {
 
   burningCountRef.current = (id) => shown.find((f) => f.area.id === id)?.burning?.length ?? 0;
 
-  // Tick a task done: the log burns up and pays the wood's XP again, with a chance of a gem.
-  const finishTask = (fireId: string, taskId: string) => {
-    const fire = shown.find((f) => f.area.id === fireId);
-    const { rest, done } = finishBurning(fire?.burning, taskId);
-    if (!fire || !done) return;
-    const earned = fire.frozen ? 0 : completionXp(done.kind);
-    const at = Date.now();
-    setFires((all) => all.map((f) => (f.area.id !== fireId ? f : { ...f, burning: rest, ...(earned ? { percent: fire.pct, xp: fire.xp + earned, since: at } : {}) })));
-    play('levelUp');
-    worldRef.current?.flare(fireId);
-    worldRef.current?.cheerCompanion(fireId);
-    const before = levelOfXp(fire.xp), after = levelOfXp(fire.xp + earned);
-    if (after > before) {
-      const newDesign = tierOfLevel(after).tier > tierOfLevel(before).tier;
-      const t = TIERS[tierOfLevel(after).tier - 1];
-      window.setTimeout(() => worldRef.current?.celebrate(fireId, [t.fill, '#FFFFFF', t.rim], newDesign), 300);
-    }
-    setToast({ key: Date.now(), text: earned ? `Done: ${done.note || STICKS[done.kind].name}. +${earned} XP${after > before ? ` · Level ${after}` : ''}` : `Done: ${done.note || STICKS[done.kind].name}` });
-    const drop = rollGem(done.kind, fire.level, fire.color);
-    if (drop && !fire.frozen) window.setTimeout(() => spawnGem(fire, drop), 900);
-  };
-
-  const confirm = (entry: FeedEntry & { note: string; inProgress?: boolean }) => {
-    if (!pending || !pendingFire) return;
-    const fire = pendingFire;
-    const to = levelOf(Math.min(MAX_HEAT, fire.pct + STICKS[pending.kind].gain));
+  // Feeding a fire: heat, XP, level-ups, a maybe gem and the log entry. A task in progress does this later, when you tick it done.
+  const applyFeed = (fire: Live, kind: StickKind, note: string, minutes: number, stickId?: number) => {
+    const to = levelOf(Math.min(MAX_HEAT, fire.pct + STICKS[kind].gain));
     play('woodBurn'); window.setTimeout(() => playHeat(to), 450);
-    if (pending.stickId) worldRef.current?.consumeStick(pending.stickId); else worldRef.current?.flare(fire.area.id);
+    if (stickId) worldRef.current?.consumeStick(stickId); else worldRef.current?.flare(fire.area.id);
     worldRef.current?.cheerCompanion(fire.area.id);
-    const gain = STICKS[pending.kind].gain;
+    const gain = STICKS[kind].gain;
     // XP: what the wood is worth, doubled when the fire is Warm and tripled when it is Hot. Nothing is wasted.
     const mult = xpMultiplier(fire.level);
-    const earned = WOOD_XP[pending.kind] * mult;
+    const earned = WOOD_XP[kind] * mult;
     const before = levelOfXp(fire.xp), after = levelOfXp(fire.xp + earned);
     const newDesign = tierOfLevel(after).tier > tierOfLevel(before).tier;
     window.setTimeout(() => {
@@ -396,19 +373,35 @@ export default function Campfire3DPreview() {
       setPop({ id: fire.area.id, key: Date.now(), up: after > before, text: after > before ? (newDesign ? `New design: ${tierOfLevel(after).name}` : `Level ${after}`) : undefined, gainXp: earned, mult, from: before, to: after, tierFrom: tierOfLevel(before).tier, tierTo: tierOfLevel(after).tier });
     }, 1300);
     setFires((all) => all.map((f) => (f.area.id === fire.area.id ? { ...f, percent: Math.min(MAX_HEAT, fire.pct + gain), xp: currentXp(f, Date.now()) + earned, since: Date.now() } : f)));
-    // a task still in progress: after the wood has flown in and caught fire, a log stays in the fire until you tick it done
-    if (entry.inProgress) {
-      const task = { id: `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, kind: pending.kind, note: entry.note, at: Date.now() };
-      window.setTimeout(() => { setFires((all) => all.map((f) => (f.area.id === fire.area.id ? { ...f, burning: addBurning(f.burning, task) } : f))); play('ignite'); }, 1500);
-    }
     if (fire.ruin > 0) window.setTimeout(() => { play('ignite'); setToast({ key: Date.now() + 2, text: fire.ruin >= 1 ? `${fire.area.name || 'The fire'} is rebuilt` : 'The gloom creature runs away' }); }, 700);
     // the collection: wood and XP counted, maybe a gem
-    const drop = rollGem(pending.kind, fire.level, fire.color);
-    let col = recordFeed(collection, { kind: pending.kind, xp: earned, levelsGained: after - before, at: Date.now() });
-    setCollection(col);
+    const drop = rollGem(kind, fire.level, fire.color);
+    setCollection(recordFeed(collection, { kind, xp: earned, levelsGained: after - before, at: Date.now() }));
     // a gem hops out of the fire and lands on the ground: tap it to pick it up
     if (drop) window.setTimeout(() => spawnGem(fire, drop), 1500);
-    setEvents((all) => [...all, { id: Date.now(), areaId: fire.area.id, areaName: fire.area.name, swatch: PALETTES[fire.color].swatch, at: Date.now(), note: entry.note, minutes: entry.minutes ?? 5, gain: STICKS[pending.kind].gain, xp: earned }]);
+    setEvents((all) => [...all, { id: Date.now(), areaId: fire.area.id, areaName: fire.area.name, swatch: PALETTES[fire.color].swatch, at: Date.now(), note, minutes, gain, xp: earned }]);
+  };
+
+  // Tick a task done: now the wood really burns up, and the fire gets everything the feeding is worth.
+  const finishTask = (fireId: string, taskId: string) => {
+    const fire = shown.find((f) => f.area.id === fireId);
+    const { rest, done } = finishBurning(fire?.burning, taskId);
+    if (!fire || !done) return;
+    if (fire.frozen) { play('error'); setToast({ key: Date.now(), text: 'This fire is frozen. Unfreeze it to finish the task.' }); return; }
+    setFires((all) => all.map((f) => (f.area.id === fireId ? { ...f, burning: rest } : f)));
+    applyFeed(fire, done.kind, done.note, STICKS[done.kind].minutes);
+  };
+
+  const confirm = (entry: FeedEntry & { note: string; inProgress?: boolean }) => {
+    if (!pending || !pendingFire) return;
+    const fire = pendingFire;
+    if (entry.inProgress) {
+      // only planned so far: the wood goes in and waits. Heat, XP and gems come when you tick it done.
+      play('wood');
+      if (pending.stickId) worldRef.current?.consumeStick(pending.stickId); else worldRef.current?.flare(fire.area.id);
+      const task = { id: `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, kind: pending.kind, note: entry.note, at: Date.now() };
+      window.setTimeout(() => { setFires((all) => all.map((f) => (f.area.id === fire.area.id ? { ...f, burning: addBurning(f.burning, task) } : f))); play('ignite'); setToast({ key: Date.now(), text: 'In the fire. Tick it done when you finish.' }); }, 1500);
+    } else applyFeed(fire, pending.kind, entry.note, entry.minutes ?? 5, pending.stickId ?? undefined);
     setPending(null);
   };
 
@@ -980,6 +973,7 @@ export default function Campfire3DPreview() {
           prefillMinutes={STICKS[pending.kind].minutes} prefillEffort={STICKS[pending.kind].effort}
           simple track
           footNote={<>Adds <b>+{STICKS[pending.kind].gain}%</b>: {pendingFire.area.name || 'this fire'} goes from <b>{Math.round(pendingFire.pct)}%</b> to <b>{Math.min(MAX_HEAT, Math.round(pendingFire.pct + STICKS[pending.kind].gain))}%</b>.</>}
+          footNoteProgress={<>Nothing is added yet. When you tick it done, the fire gets <b>+{STICKS[pending.kind].gain}%</b> and <b>{WOOD_XP[pending.kind]} XP</b> or more.</>}
           onClose={cancelPending}
           onConfirm={(entry) => confirm(entry)}
         />

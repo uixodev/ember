@@ -3,7 +3,6 @@
  * burning until you tick it done. Pure functions, so they can be tested.
  */
 import { STICK_KINDS, type StickKind } from './sticks';
-import { WOOD_XP } from './mastery';
 
 export interface Burning { id: string; kind: StickKind; note: string; at: number }
 
@@ -36,9 +35,6 @@ export function finishBurning(list: Burning[] | undefined, id: string): { rest: 
   const rest = (list ?? []).filter((b) => b.id !== id);
   return { rest: rest.length ? rest : undefined, done };
 }
-
-/** What finishing a task pays: the wood's XP again, flat. The heat was already added when you fed the fire. */
-export const completionXp = (kind: StickKind): number => WOOD_XP[kind];
 
 export function sinceText(at: number, now: number): string {
   const m = Math.max(0, Math.round((now - at) / 60_000));

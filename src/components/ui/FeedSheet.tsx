@@ -15,7 +15,7 @@ export type FeedKind = 'spark' | 'big';
  * the longer the fire holds. You can also pick when you plan to come back.
  * The area's spark list works as templates for the note.
  */
-export function FeedSheet({ area, hours, kind = 'spark', prefill = '', prefillMinutes, prefillEffort, footNote, simple = false, track = false, onConfirm, onClose }: {
+export function FeedSheet({ area, hours, kind = 'spark', prefill = '', prefillMinutes, prefillEffort, footNote, footNoteProgress, simple = false, track = false, onConfirm, onClose }: {
   area: Area;
   /** Your active hours, used for the "next feeding" preview. */
   hours: ActiveHours;
@@ -25,6 +25,8 @@ export function FeedSheet({ area, hours, kind = 'spark', prefill = '', prefillMi
   prefillEffort?: Effort;
   /** Replaces the "fire holds for" line, for screens that model heat differently. */
   footNote?: ReactNode;
+  /** The foot line while the task is in progress (nothing is added yet). */
+  footNoteProgress?: ReactNode;
   /** Only ask what you did: no minutes, effort or next time, and no keyboard popping up on its own. */
   simple?: boolean;
   /** Ask whether the task is still in progress (the wood stays burning in the fire) or already done. */
@@ -107,7 +109,7 @@ export function FeedSheet({ area, hours, kind = 'spark', prefill = '', prefillMi
         </div>
         <div className="sheet-foot">
           <p className="feed-plan" aria-live="polite">
-            {footNote && minsOk ? footNote : minsOk
+            {track && inProgress && footNoteProgress ? footNoteProgress : footNote && minsOk ? footNote : minsOk
               ? <>The fire holds for <b>{formatSpan(plan.holdMinutes)}</b>, so the next feeding is due <b>{formatWhen(plan.nextAt, now)}</b>.</>
               : 'Enter between 1 and 1440 minutes.'}
           </p>

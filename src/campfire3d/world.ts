@@ -116,7 +116,7 @@ export function layoutFires(n: number): { x: number; z: number }[] {
 
 interface Tongue { mesh: THREE.Mesh; shape: FlameShape; baseW: number; baseH: number; phase: number; speed: number; need: number; x: number; z: number; orbitR: number; orbitA: number; hover: number; lean: number }
 
-interface LogObj { id: string; obj: StickObj; shown: number; leaving: boolean; phase: number }
+interface LogObj { id: string; obj: StickObj; pivot: THREE.Group; shown: number; leaving: boolean; phase: number }
 
 interface FireObj {
   id: string; spec: FireSpec; group: THREE.Group; scale: number; pos: THREE.Vector3;
@@ -681,19 +681,28 @@ export class CampfireWorld {
       const have = f.logs.find((l) => l.id === w.id);
       if (have) { have.leaving = false; continue; }
       const obj = buildStick(-1, w.kind, this.wood, Math.floor(this.logHash(w.id, 1) * 1e6));
-      // charred and glowing: the wood is burning, not just lying there
-      const char = new THREE.Color(0x2a1710);
-      for (const m of obj.mats) { const sm = m as THREE.MeshStandardMaterial; if (sm.color) { sm.color.lerp(char, 0.8); sm.emissive?.setHex(0xff6a2e); sm.emissiveIntensity = 0.1; } }
+      // charred wood: one dark material for the whole log, glowing a little in the fire's colour
+      const char = new THREE.MeshStandardMaterial({ color: 0x2a1a15, roughness: 1, metalness: 0, flatShading: true, emissive: 0xff6a2e, emissiveIntensity: 0.05 });
+      obj.group.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.material = char; });
+      obj.mats.push(char);
       obj.hit.visible = false;
       obj.shadow.visible = false;
-      const a = this.logHash(w.id, 2) * Math.PI * 2, r = (0.42 + this.logHash(w.id, 3) * 0.28) * f.scale;
-      const size = ({ kindling: 0.95, branch: 0.85, split: 0.72, log: 0.62, big: 0.52 } as Record<StickKind, number>)[w.kind] * f.scale;
-      obj.group.position.set(Math.cos(a) * r, obj.rest * size + 0.16, Math.sin(a) * r);
-      obj.group.rotation.y = this.logHash(w.id, 4) * Math.PI;
-      obj.group.scale.setScalar(0.001);
-      obj.group.userData.size = size;
-      f.group.add(obj.group);
-      f.logs.push({ id: w.id, obj, shown: 0, leaving: false, phase: this.logHash(w.id, 5) * 6 });
+      // the logs lean together like a small tent over the coals, each from its own side
+      const slot = shown.indexOf(w);
+      const around = (slot / Math.max(3, shown.length)) * Math.PI * 2 + this.logHash(f.id, 6) * 6.28 + (this.logHash(w.id, 2) - 0.5) * 0.5;
+      const len = 0.95 * f.scale;
+      const size = len / obj.length;
+      const lean = 0.95 + this.logHash(w.id, 3) * 0.2;
+      const pivot = new THREE.Group();
+      pivot.rotation.y = around;
+      pivot.userData.size = 1;
+      obj.group.scale.setScalar(size);
+      obj.group.rotation.z = Math.PI - lean;
+      obj.group.position.set(Math.cos(lean) * len * 0.5 + 0.04, Math.sin(lean) * len * 0.5 + 0.1, 0);
+      pivot.add(obj.group);
+      pivot.scale.setScalar(0.001);
+      f.group.add(pivot);
+      f.logs.push({ id: w.id, obj, pivot, shown: 0, leaving: false, phase: this.logHash(w.id, 5) * 6 });
     }
     this.boost(2000);
   }
@@ -704,15 +713,15 @@ export class CampfireWorld {
     for (let i = f.logs.length - 1; i >= 0; i--) {
       const l = f.logs[i];
       l.shown = damp(l.shown, l.leaving ? 0 : 1, l.leaving ? 6 : 3, dt);
-      l.obj.group.scale.setScalar(Math.max(0.001, l.obj.group.userData.size * l.shown));
+      l.pivot.scale.setScalar(Math.max(0.001, l.shown));
       const pulse = this.opts.reducedMotion ? 0.5 : 0.5 + 0.5 * Math.sin(t * 2.6 + l.phase);
-      for (const m of l.obj.mats) { const sm = m as THREE.MeshStandardMaterial; if (sm.emissive) { sm.emissive.copy(glow); sm.emissiveIntensity = (0.08 + 0.3 * pulse) * (f.spec.frozen ? 0.2 : 1); } }
+      for (const m of l.obj.mats) { const sm = m as THREE.MeshStandardMaterial; if (sm.emissive) { sm.emissive.copy(glow); sm.emissiveIntensity = (0.02 + 0.1 * pulse) * (f.spec.frozen ? 0.2 : 1); } }
       if (l.leaving && l.shown < 0.02) { this.disposeLog(f, l); f.logs.splice(i, 1); }
     }
   }
 
   private disposeLog(f: FireObj, l: LogObj): void {
-    f.group.remove(l.obj.group);
+    f.group.remove(l.pivot);
     l.obj.group.traverse((o) => { const m = o as THREE.Mesh; if (m.geometry) m.geometry.dispose(); });
     l.obj.mats.forEach((m) => m.dispose());
   }
