@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import type { Rarity } from './collection';
 import { PALETTES, type PaletteId } from './palettes';
+import { gemOutline } from './gemShapes';
 
 /**
- * Precious stones to lie on the ground. A common stone is a rough, polished nugget; an uncommon one an elongated
- * crystal; rare and up are brilliant cuts (a table on top, a girdle, a pointed pavilion below). The better the
- * rarity, the bigger, brighter and more sparkling. Legendary stones shimmer through soft rainbow colours.
+ * Precious stones to lie on the ground. Each colour has its own cut (see gemShapes), so a stone is known by its
+ * outline. The better the rarity, the bigger, brighter and more sparkling. Legendary stones shimmer through soft rainbow colours.
  */
 export interface GemModel {
   group: THREE.Group;
@@ -16,12 +16,6 @@ export interface GemModel {
 }
 
 const SIZE: Record<Rarity, number> = { common: 1.1, uncommon: 1.3, rare: 1.55, epic: 1.85, legendary: 2.15 };
-
-/** A brilliant cut, as a profile turned around the vertical axis: culet, pavilion, girdle, crown, table. */
-function brilliant(): THREE.LatheGeometry {
-  const pts = [[0, -0.24], [0.15, 0.0], [0.17, 0.02], [0.17, 0.05], [0.12, 0.13], [0.075, 0.15], [0, 0.15]].map(([x, y]) => new THREE.Vector2(x, y));
-  return new THREE.LatheGeometry(pts, 8);
-}
 
 const EDGE_VERT = `
 varying vec3 vP;
@@ -52,10 +46,13 @@ export function buildGem(color: PaletteId, rarity: Rarity, holo: THREE.Material,
   const bright = base.clone().lerp(new THREE.Color(0xffffff), 0.25);
   const g = <T extends THREE.BufferGeometry>(x: T): T => { geos.push(x); return x; };
 
-  let geo: THREE.BufferGeometry;
-  if (rarity === 'common') { geo = g(new THREE.DodecahedronGeometry(0.17, 0)); geo.scale(1.15, 0.7, 1); }
-  else if (rarity === 'uncommon') { geo = g(new THREE.OctahedronGeometry(0.17, 0)); geo.scale(0.8, 1.45, 0.8); }
-  else geo = g(brilliant());
+  // each colour has its own cut (see gemShapes): a flat stone with bevelled edges, standing up and turning
+  const shape = new THREE.Shape();
+  gemOutline(color).forEach(([x, y], i) => (i === 0 ? shape.moveTo(x * 0.2, y * 0.2) : shape.lineTo(x * 0.2, y * 0.2)));
+  shape.closePath();
+  const depth = rarity === 'common' ? 0.11 : rarity === 'uncommon' ? 0.09 : 0.07;
+  const geo = g(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.035, bevelSegments: 1, curveSegments: 6 }));
+  geo.translate(0, 0, -depth / 2);
 
   // every stone keeps the colour of its fire, so you can tell where it came from; a legendary one glows brighter and
   // carries a white edge and a halo
@@ -70,7 +67,7 @@ export function buildGem(color: PaletteId, rarity: Rarity, holo: THREE.Material,
   let rainbow: THREE.ShaderMaterial | null = null;
   void holo;
   const stone = new THREE.Mesh(geo, stoneMat);
-  stone.position.y = rarity === 'common' ? 0.12 : rarity === 'uncommon' ? 0.25 : 0.27;
+  stone.position.y = 0.26;
   group.add(stone);
   if (rarity === 'legendary') {
     rainbow = new THREE.ShaderMaterial({ uniforms: { uTime: { value: 0 } }, vertexShader: EDGE_VERT, fragmentShader: EDGE_FRAG, side: THREE.BackSide });

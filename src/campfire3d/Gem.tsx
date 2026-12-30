@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { PALETTES, type PaletteId } from './palettes';
 import type { Rarity } from './collection';
+import { gemOutline } from './gemShapes';
 
 /** Mix a #RRGGBB colour toward white (amount > 0) or black (amount < 0). */
 function shade(hex: string, amount: number): string {
@@ -22,11 +23,37 @@ const SCALE: Record<Rarity, number> = { common: 0.8, uncommon: 0.88, rare: 0.96,
  */
 export function Gem({ color, rarity, size = 40, dim = false }: { color: string; rarity: Rarity; size?: number; dim?: boolean }) {
   const base = PALETTES[color as PaletteId]?.swatch ?? '#9FB0D0';
+  const light_ = (c: string) => shade(c, 0.55);
   const [id] = useState(() => `gem${gemCount++}`);
-  const light = shade(base, 0.42), lighter = shade(base, 0.72), dark = shade(base, -0.28), darker = shade(base, -0.5);
   const f = (c: string) => (dim ? '#2C2778' : c);
   const edge = dim ? '#3B3590' : '#fff';
   const stars = rarity === 'common' ? 0 : rarity === 'uncommon' ? 1 : rarity === 'rare' ? 2 : rarity === 'epic' ? 3 : 4;
+  const outline = gemOutline(color);
+  const fmt = (pts: [number, number][]) => pts.map(([x, y]) => `${(16 + x * 13).toFixed(2)} ${(17 - y * 13).toFixed(2)}`);
+  const at = (k: number) => outline.map(([x, y]) => [x * k, y * k] as [number, number]);
+  const outer = fmt(outline);
+  // rarity sets how finely the stone is cut: a rough stone has one ring of facets, a fine one has two and a star on the table
+  const rings = rarity === 'common' ? [0.58] : rarity === 'uncommon' ? [0.6] : [0.74, 0.46];
+  const ringPts = rings.map((k) => fmt(at(k)));
+  const light = (i: number, j: number, pts: [number, number][]): number => {
+    const a = pts[i], b = pts[j];
+    const nx = b[1] - a[1], ny = a[0] - b[0];          // outward normal of this edge
+    const l = Math.hypot(nx, ny) || 1;
+    return (nx * -0.55 + ny * 0.83) / l;                // light from the upper left
+  };
+  const n = outline.length;
+  const facets: { d: string; fill: string }[] = [];
+  const layers = [outline, ...rings.map((k) => at(k))];
+  const strings = [outer, ...ringPts];
+  for (let L = 0; L < layers.length - 1; L++) {
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      const lum = light(i, j, layers[L]) * (L === 0 ? 0.42 : 0.3);
+      facets.push({ d: `M${strings[L][i]}L${strings[L][j]}L${strings[L + 1][j]}L${strings[L + 1][i]}Z`, fill: f(shade(base, lum > 0 ? lum : lum * 1.1)) });
+    }
+  }
+  const outlinePath = `M${outer.join('L')}Z`;
+  const table = `M${ringPts[ringPts.length - 1].join('L')}Z`;
   return (
     <svg className={`gem gem-${rarity}${dim ? ' dim' : ''}`} width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
       {rarity === 'legendary' && !dim && (
@@ -39,15 +66,12 @@ export function Gem({ color, rarity, size = 40, dim = false }: { color: string; 
       )}
       {(rarity === 'epic' || rarity === 'legendary') && !dim && <circle cx="16" cy="17" r="14.500" fill={base} opacity=".3" />}
       <g transform={`translate(16 17) scale(${SCALE[rarity]}) translate(-16 -17)`}>
-        <path d="M5 12 10 4h12l5 8-11 18Z" fill={f(base)} />
-        <path d="M5 12h22L16 30Z" fill={f(dark)} />
-        <path d="M5 12 10 4l3 8Z" fill={f(light)} />
-        <path d="M10 4h12l-3 8h-6Z" fill={f(lighter)} />
-        <path d="M22 4l5 8h-8Z" fill={f(shade(base, 0.28))} />
-        <path d="M5 12h8l3 18ZM19 12h8l-11 18Z" fill={f(shade(base, 0.06))} />
-        <path d="M13 12l3 18 3-18Z" fill={f(darker)} opacity=".35" />
-        <path d="M5 12 10 4h12l5 8-11 18Z" fill="none" stroke={rarity === 'legendary' && !dim ? `url(#${id})` : edge} strokeWidth={rarity === 'legendary' ? 1.9 : 1.2} strokeLinejoin="round" />
-        <path d="M5 12h22M10 4l3 8M22 4l-3 8M13 12l3 18 3-18" stroke={edge} strokeWidth=".55" fill="none" opacity=".55" />
+        <path d={outlinePath} fill={f(base)} />
+        {facets.map((x, i) => <path key={i} d={x.d} fill={x.fill} />)}
+        <path d={table} fill={f(light_(base))} />
+        {rarity !== 'common' && <path d={`M${ringPts[ringPts.length - 1].map((p, i) => (i % 2 === 0 ? p : '')).filter(Boolean).join('L')}Z`} fill="none" stroke={edge} strokeWidth=".45" opacity=".6" />}
+        <path d={outlinePath} fill="none" stroke={rarity === 'legendary' && !dim ? `url(#${id})` : edge} strokeWidth={rarity === 'legendary' ? 1.9 : 1.2} strokeLinejoin="round" />
+        {outline.map((_, i) => <path key={i} d={`M${outer[i]}L${ringPts[0][i]}`} stroke={edge} strokeWidth=".4" opacity=".5" />)}
       </g>
       {!dim && stars >= 1 && <path d="M27 2.500v5M24.500 5h5" stroke="#fff" strokeWidth="1.500" strokeLinecap="round" />}
       {!dim && stars >= 2 && <path d="M4 22v4M2 24h4" stroke="#fff" strokeWidth="1.400" strokeLinecap="round" />}
