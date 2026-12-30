@@ -6,7 +6,7 @@ import { conditionsAt, skyAt, skyGradient, windAmount, type WeatherSetting } fro
 import { HeatIcon } from './components/ui/HeatIcon';
 import { Segmented } from './components/ui/Tabs';
 import { SANDBOX, fromClassic, loadSaved, parseSaved, resetSandbox, save, toJson, type Fire } from './campfire3d/saved';
-import { MAX_HEAT, RATES, SIZE_COOLS, SIZE_RATE, rateText } from './campfire3d/cooling';
+import { MAX_HEAT, NO_COOLING, RATES, SIZE_COOLS, SIZE_RATE, rateText } from './campfire3d/cooling';
 import { LevelUp } from './campfire3d/LevelUp';
 import { Shield } from './campfire3d/Shield';
 import { TIERS, WOOD_XP, levelOfXp, progressInLevel, tierOfLevel, xpMultiplier, xpToReach, type Tier } from './campfire3d/mastery';
@@ -1005,11 +1005,12 @@ export default function Campfire3DPreview() {
                   </div>
                   <div className="chips c3-rates" role="radiogroup" aria-label="Cooling speed">
                     <button type="button" role="radio" aria-checked={!chosen.customRate} className={`chip${!chosen.customRate ? ' on' : ''}`} onClick={() => setRate(SIZE_RATE[chosen.size], false)}>From size</button>
+                    <button type="button" role="radio" aria-checked={!!chosen.customRate && chosen.rate <= NO_COOLING} className={`chip${chosen.customRate && chosen.rate <= NO_COOLING ? ' on' : ''}`} onClick={() => setRate(NO_COOLING, true)}>Never cools</button>
                     {RATES.map((r) => (
                       <button key={r} type="button" role="radio" aria-checked={!!chosen.customRate && chosen.rate === r} className={`chip${chosen.customRate && chosen.rate === r ? ' on' : ''}`} onClick={() => setRate(r, true)}>{rateText(r)}</button>
                     ))}
                   </div>
-                  <span className="camp-size-note">{chosen.customRate ? 'Your own speed' : 'The bigger the fire, the faster it cools'}: loses {rateText(chosen.rate)}. From full it is cold after {formatSpan(Math.round(coldAfter(100, chosen.rate) / 60000))}.</span>
+                  <span className="camp-size-note">{chosen.customRate && chosen.rate <= NO_COOLING ? 'This fire stays as it is. Missing it costs nothing; feeding it still gives XP.' : <>{chosen.customRate ? 'Your own speed' : 'The bigger the fire, the faster it cools'}: loses {rateText(chosen.rate)}. From full it is cold after {formatSpan(Math.round(coldAfter(100, chosen.rate) / 60000))}.</>}</span>
                 </>
               )}
               {tab === 'colour' && (
