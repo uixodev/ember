@@ -354,8 +354,15 @@ export default function Campfire3DPreview() {
           }
           if (!best) { const x = Math.max(4, Math.min(W - w - 4, cx - w / 2)); best = { x, y: cy - ry - h - placed.length * (h + 6), side: 't' }; }
           placed.push({ x: best.x, y: best.y, w, h });
-          el.dataset.side = best.side;
-          el.style.transform = `translate(${(best.x + Number(el.dataset.dx ?? 0)).toFixed(1)}px, ${(best.y + Number(el.dataset.dy ?? 0)).toFixed(1)}px)`;
+          const ox = Number(el.dataset.dx ?? 0), oy = Number(el.dataset.dy ?? 0);
+          // a bubble you dragged turns its tail towards the fire from wherever it ended up
+          let side = best.side;
+          if (ox || oy) {
+            const mx = best.x + ox + w / 2 - cx, my = best.y + oy + h / 2 - cy;
+            side = Math.abs(mx) < w * 0.3 && my < 0 ? 't' : mx > 0 ? 'r' : 'l';
+          }
+          el.dataset.side = side;
+          el.style.transform = `translate(${(best.x + ox).toFixed(1)}px, ${(best.y + oy).toFixed(1)}px)`;
           el.style.opacity = ''; el.style.pointerEvents = '';
         }
       }
