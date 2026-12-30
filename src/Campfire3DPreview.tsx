@@ -20,6 +20,7 @@ import { ThoughtEditor } from './campfire3d/ThoughtEditor';
 import { ThoughtsSheet } from './campfire3d/ThoughtsSheet';
 import { addAsh, addBurning, finishBurning, relightAsh } from './campfire3d/burning';
 import { BurningPanel, WoodPic } from './campfire3d/BurningPanel';
+import { setMusic } from './music';
 import { Gem } from './campfire3d/Gem';
 import { RARITIES, addGem, emptyCollection, recordFeed, rollGem, type Collection, type GemDrop } from './campfire3d/collection';
 import { DEFAULT_RUIN_HOURS, HOUR, RUIN_CHOICES, coldForMs, deadForMs, drainPerHour, msUntilNoXp, ruinProgress, xpAfterCold } from './campfire3d/neglect';
@@ -157,9 +158,9 @@ export default function Campfire3DPreview() {
   const [tip, setTip] = useState<'heat' | 'xp' | null>(null);
   useEffect(() => { if (!tip) return; const t = window.setTimeout(() => setTip(null), 6000); return () => window.clearTimeout(t); }, [tip]);
   // Atmosphere: sky by the real time, weather, nature sounds and a companion that walks between the fires. Kept on this device.
-  type Atmo = { sky: boolean; weather: WeatherSetting; sounds: boolean; pet: PetId | 'none' };
+  type Atmo = { sky: boolean; weather: WeatherSetting; sounds: boolean; music: boolean; musicVol: number; pet: PetId | 'none' };
   const [atmo, setAtmo] = useState<Atmo>(() => {
-    const d: Atmo = { sky: true, weather: 'auto', sounds: true, pet: 'cinder' };
+    const d: Atmo = { sky: true, weather: 'auto', sounds: true, music: true, musicVol: 0.5, pet: 'cinder' };
     try {
       const got = JSON.parse(window.localStorage.getItem('ember:atmo') ?? '{}') as Partial<Atmo> & { petV?: number };
       // the companion used to be a fire creature; the new little Cinder replaces it once
@@ -440,6 +441,7 @@ export default function Campfire3DPreview() {
     const wind = windAmount(cond);
     setMix({ heat: natureHeat, night: sky.night, wind, rain: cond.weather === 'rain' ? cond.intensity : 0, crickets: cond.season !== 'winter' && cond.weather === 'clear', birds: cond.season !== 'winter' || sky.night < 0.2 });
   }, [natureHeat, sky.night, cond]);
+  useEffect(() => { setMusic(atmo.music, atmo.musicVol); return () => setMusic(false, 0); }, [atmo.music, atmo.musicVol]);
   useEffect(() => { setAmbience(atmo.sounds); return () => setAmbience(false); }, [atmo.sounds]);
   useEffect(() => {
     const again = () => resumeAmbience();
@@ -963,6 +965,10 @@ export default function Campfire3DPreview() {
             <div className="c3-switches" aria-label="Sky and sounds">
               <button type="button" role="switch" aria-checked={atmo.sky} className={`c3-pill${atmo.sky ? ' on' : ''}`} onClick={() => patchAtmo({ sky: !atmo.sky })}>Day and night</button>
               <button type="button" role="switch" aria-checked={atmo.sounds} className={`c3-pill${atmo.sounds ? ' on' : ''}`} onClick={() => { unlockAudio(); patchAtmo({ sounds: !atmo.sounds }); }}>Nature sounds</button>
+            </div>
+            <div className="c3-switches" aria-label="Music">
+              <button type="button" role="switch" aria-checked={atmo.music} className={`c3-pill${atmo.music ? ' on' : ''}`} onClick={() => { unlockAudio(); patchAtmo({ music: !atmo.music }); }}>Music</button>
+              <input type="range" className="c3-range" min={0.05} max={1} step={0.05} value={atmo.musicVol} disabled={!atmo.music} aria-label="Music volume" onChange={(e) => patchAtmo({ musicVol: Number(e.target.value) })} />
             </div>
             <div className="c3-switches" role="radiogroup" aria-label="Weather">
               <span className="c3-lab-inline">Weather</span>

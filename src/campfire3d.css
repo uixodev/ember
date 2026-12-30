@@ -908,3 +908,6 @@ button.c3-line { padding: 0; min-height: 28px; margin: 0; }
   background-image: linear-gradient(rgba(36, 31, 110, .94), rgba(36, 31, 110, .94)), linear-gradient(120deg, #ffd6f2, #d6e6ff, #d3ffe9, #fff6c9, #ffd6f2); }
 .c3-say span::after { content: ''; position: absolute; left: 50%; bottom: -6px; width: 10px; height: 10px; margin-left: -5px; background: #241f6e; transform: rotate(45deg); border-radius: 0 0 3px 0; border-right: 1.5px solid #cfe0ff; border-bottom: 1.5px solid #cfe0ff; }
 @media (prefers-reduced-motion: no-preference) { .c3-say span { animation: say-pop .3s var(--ease-out, ease-out) both; } @keyframes say-pop { from { opacity: 0; scale: .8; } to { opacity: 1; scale: 1; } } }
+
+.c3-range { flex: 1; min-width: 90px; height: 44px; accent-color: #fff; touch-action: pan-y; }
+.c3-range:disabled { opacity: .4; }
