@@ -4,7 +4,7 @@ import type { Potion } from './potions';
 /**
  * What you collect, shared by all your fires: gems. Wood drops common gems in the colour of the fire it was fed to, and
  * you pick them up from the ground. Better gems are made by dragging one gem onto another of the same colour and rarity:
- * they fuse into one of the next rarity, and the fusing burns flux, which feeding wood makes. All creatures are open from the start.
+ * they fuse into one of the next rarity. Feeding wood also makes flux, the reagent that potions are brewed with. All creatures are open from the start.
  */
 
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
@@ -34,7 +34,7 @@ export interface Collection {
   spent: Record<string, number>;
   /** The potions waiting in the rack. */
   potions: Potion[];
-  /** Flux, made by feeding wood. Fusing gems burns it. */
+  /** Flux, made by feeding wood. Brewing a potion burns it. */
   flux: number;
 }
 
@@ -106,13 +106,13 @@ export function collectionFromFires(fires: { xp: number; level: number }[], feed
 /** How much flux a piece of wood makes. */
 export const FLUX_FOR: Record<StickKind, number> = { kindling: 1, branch: 1, split: 2, log: 3, big: 5 };
 
-/** Two gems of one colour and rarity fuse into one of the next, and the fusing burns some flux. */
+/** Two gems of one colour and rarity fuse into one of the next. It costs nothing but the gems. */
 export const FUSE_COUNT = 2;
-export const FUSE: Record<Exclude<Rarity, 'legendary'>, { flux: number; to: Rarity }> = {
-  common: { flux: 1, to: 'uncommon' },
-  uncommon: { flux: 1, to: 'rare' },
-  rare: { flux: 2, to: 'epic' },
-  epic: { flux: 3, to: 'legendary' },
+export const FUSE: Record<Exclude<Rarity, 'legendary'>, { to: Rarity }> = {
+  common: { to: 'uncommon' },
+  uncommon: { to: 'rare' },
+  rare: { to: 'epic' },
+  epic: { to: 'legendary' },
 };
 
 export const availableGems = (c: Collection, color: string, rarity: Rarity): number => Math.max(0, gemCount(c, color, rarity) - (c.spent[`${color}:${rarity}`] ?? 0));
@@ -122,15 +122,13 @@ export function fuseBlock(c: Collection, color: string, rarity: Rarity): string 
   if (rarity === 'legendary') return 'Legendary is the best there is';
   const have = availableGems(c, color, rarity);
   if (have < FUSE_COUNT) return `You need ${FUSE_COUNT} gems of the same kind`;
-  const f = FUSE[rarity];
-  if (c.flux < f.flux) return `You need ${f.flux} flux, you have ${c.flux}`;
   return null;
 }
 
-/** Fuse two gems into one of the next rarity, burning flux. */
+/** Fuse two gems into one of the next rarity. */
 export function fuse(c: Collection, color: string, rarity: Rarity): Collection | null {
   if (fuseBlock(c, color, rarity) || rarity === 'legendary') return null;
   const f = FUSE[rarity];
   const key = `${color}:${rarity}`;
-  return addGem({ ...c, spent: { ...c.spent, [key]: (c.spent[key] ?? 0) + FUSE_COUNT }, flux: c.flux - f.flux }, { color, rarity: f.to });
+  return addGem({ ...c, spent: { ...c.spent, [key]: (c.spent[key] ?? 0) + FUSE_COUNT } }, { color, rarity: f.to });
 }

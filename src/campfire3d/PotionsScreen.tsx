@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Gem } from './Gem';
 import { RARITIES, type Collection, type Rarity } from './collection';
-import { BREW_GEMS, MAX_POTIONS, POTIONS, POTION_KINDS, autoPicks, brewResult, gemAvailable, rarityIndex, recipeSwatchIds, type PotionKind } from './potions';
+import { BREW_GEMS, MAX_POTIONS, OVERCHARGE_FLUX, brewCost, POTIONS, POTION_KINDS, autoPicks, brewResult, gemAvailable, rarityIndex, recipeSwatchIds, type PotionKind } from './potions';
 import { PALETTES, type PaletteId } from './palettes';
 
 /** A potion flask: the liquid is the potion's own colour, or the gem's colour for a chameleon. The glow shows how strong it is. */
@@ -25,10 +25,11 @@ export function PotionBottle({ kind, color, power, size = 44 }: { kind: PotionKi
 /** The cauldron: put three gems in, choose a potion, brew it. The best gem sets how strong it is. */
 export function PotionsScreen({ collection, onBrew, onClose }: {
   collection: Collection;
-  onBrew: (kind: PotionKind, picks: string[]) => void;
+  onBrew: (kind: PotionKind, picks: string[], overcharge: boolean) => void;
   onClose: () => void;
 }) {
   const [picks, setPicks] = useState<string[]>([]);
+  const [over, setOver] = useState(false);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
@@ -47,12 +48,12 @@ export function PotionsScreen({ collection, onBrew, onClose }: {
       <header className="cl-head">
         <div>
           <h2>Potions</h2>
-          <p>{collection.potions.length} of {MAX_POTIONS} in your rack · {total} gems to spend</p>
+          <p>{collection.potions.length} of {MAX_POTIONS} in your rack · {total} gems · <b className="cl-flux">{collection.flux} flux</b></p>
         </div>
         <button type="button" className="c3-x cl-x" aria-label="Close the potions" onClick={onClose}>×</button>
       </header>
       <div className="cl-body">
-        <p className="cl-note">Put {BREW_GEMS} gems in the cauldron, then pick a potion. The best gem sets how strong it is. Drag a finished potion from the rack onto a fire.</p>
+        <p className="cl-note">Put {BREW_GEMS} gems in the cauldron, then pick a potion. The best gem sets how strong it is, and brewing burns flux, which feeding wood makes. Fuse gems in the Gems screen for stronger ones. Drag a finished potion from the rack onto a fire.</p>
 
         <div className="pt-slots" aria-label="Cauldron">
           {Array.from({ length: BREW_GEMS }, (_, i) => {
@@ -82,19 +83,25 @@ export function PotionsScreen({ collection, onBrew, onClose }: {
           </div>
         )}
 
+        <label className="pt-over">
+          <input type="checkbox" checked={over} onChange={(e) => setOver(e.target.checked)} />
+          <span><b>Overcharge</b> +1 strength for {OVERCHARGE_FLUX} more flux</span>
+        </label>
         <h3 className="pt-h">Recipes</h3>
         {full && <p className="cl-note">Your rack is full. Use a potion first.</p>}
         <div className="pt-recipes">
           {POTION_KINDS.map((kind) => {
             const info = POTIONS[kind];
             const result = brewResult(kind, picks);
+            const power = result ? Math.min(4, result.power + (over ? 1 : 0)) : 0;
+            const cost = brewCost(kind, result?.power ?? 0, over && !!result && power > result.power);
             const auto = autoPicks(collection, kind);
             return (
               <div key={kind} className={`pt-recipe${result ? ' ready' : ''}`}>
-                <PotionBottle kind={kind} color={result?.color ?? 'classic'} power={result?.power ?? 0} />
+                <PotionBottle kind={kind} color={result?.color ?? 'classic'} power={power} />
                 <div className="pt-recipe-text">
                   <b>{info.name}</b>
-                  <small>{info.blurb(result?.power ?? 0)}</small>
+                  <small>{info.blurb(power)}</small>
                   <span className="pt-need" aria-label={`Needs ${info.recipe}`}>
                     {recipeSwatchIds(info.rule).map((id) => <i key={id} style={{ background: PALETTES[id].swatch }} />)}
                     <em>{info.recipe}</em>
@@ -102,7 +109,7 @@ export function PotionsScreen({ collection, onBrew, onClose }: {
                 </div>
                 <div className="pt-recipe-btns">
                   <button type="button" className="pt-mini" disabled={!auto} onClick={() => setPicks(auto ?? [])}>{auto ? 'Use my gems' : 'Not enough'}</button>
-                  <button type="button" className="pt-mini go" disabled={!result || full} onClick={() => { onBrew(kind, picks); setPicks([]); }}>Brew</button>
+                  <button type="button" className="pt-mini go" disabled={!result || full || collection.flux < cost} onClick={() => { onBrew(kind, picks, over); setPicks([]); }}>{result && collection.flux < cost ? `Needs ${cost} flux` : `Brew · ${cost} flux`}</button>
                 </div>
               </div>
             );

@@ -32,14 +32,14 @@ export function CollectionScreen({ collection, onGround = 0, onFuse, onClose }: 
       <header className="cl-head">
         <div>
           <h2>Gems</h2>
-          <p>{totalGems - Object.values(collection.spent).reduce((a, b) => a + b, 0)} gems · {distinctGemColors(collection)} of {PALETTE_IDS.length} colours · <b className="cl-flux">{collection.flux} flux</b></p>
+          <p>{totalGems - Object.values(collection.spent).reduce((a, b) => a + b, 0)} gems · {distinctGemColors(collection)} of {PALETTE_IDS.length} colours</p>
         </div>
         <button type="button" className="c3-x cl-x" aria-label="Close the gems" onClick={onClose}>×</button>
       </header>
 
       <div className="cl-body">
         <p className="cl-note">
-          Wood drops common gems in the colour of its fire, sometimes two or three. Open a colour and drag one gem onto another of the same kind: they fuse into one of the next rarity. Fusing burns flux, which feeding wood makes.
+          Wood drops common gems in the colour of its fire, sometimes two or three. Open a colour and drag one gem onto another of the same kind: they fuse into one of the next rarity.
           {onGround > 0 ? ` ${onGround} ${onGround === 1 ? 'is' : 'are'} lying on the ground by your fires: tap ${onGround === 1 ? 'it' : 'them'} to pick up.` : ''}
         </p>
         <div className="cl-grid gems">
@@ -67,7 +67,7 @@ export function CollectionScreen({ collection, onGround = 0, onFuse, onClose }: 
                   <div className="cl-rowhead">
                     <span className={`cl-rar ${r.id}`}>{r.name}</span>
                     <i>{n}</i>
-                    <small>{f ? `${FUSE_COUNT} + ${f.flux} flux → ${RARITIES.find((x) => x.id === f.to)?.name}` : 'the best'}</small>
+                    <small>{f ? `${FUSE_COUNT} → ${RARITIES.find((x) => x.id === f.to)?.name}` : 'the best'}</small>
                   </div>
                   <div className="cl-stack">
                     {n === 0 && <em>none left</em>}

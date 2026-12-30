@@ -63,6 +63,12 @@ export function recipeSwatchIds(rule: Rule): PaletteId[] {
 export interface Potion { id: string; kind: PotionKind; /** The colour of the best gem that went in. */ color: PaletteId; /** 0 (common) to 4 (legendary): how strong. */ power: number }
 
 export const MAX_POTIONS = 5;
+
+/** Flux a potion burns before the gems' strength is counted, and the extra flux for each step of power. */
+const BASE_FLUX: Record<PotionKind, number> = { heat: 3, everwarm: 4, gift: 4, chameleon: 3, treat: 3, lucky: 4, fireworks: 2, moonlight: 3, golden: 6, time: 5, ashes: 5, chatter: 3 };
+/** Extra flux to push a potion one step stronger. */
+export const OVERCHARGE_FLUX = 4;
+export const brewCost = (kind: PotionKind, power: number, overcharge = false): number => BASE_FLUX[kind] + 2 * power + (overcharge ? OVERCHARGE_FLUX : 0);
 /** Gems in one brew. */
 export const BREW_GEMS = 3;
 
@@ -134,17 +140,20 @@ export function autoPicks(c: Collection, kind: PotionKind): string[] | null {
   return perFamily.size >= 3 ? [...perFamily.values()].slice(0, 3) : null;
 }
 
-/** Spend the gems and put a new potion in the rack. Null when a gem is missing or the rack is full. */
-export function brew(c: Collection, kind: PotionKind, picks: string[], id: string): { collection: Collection; potion: Potion } | null {
+/** Spend the gems and the flux and put a new potion in the rack. With `overcharge` the potion is one step stronger for extra flux. Null when a gem or the flux is missing, or the rack is full. */
+export function brew(c: Collection, kind: PotionKind, picks: string[], id: string, overcharge = false): { collection: Collection; potion: Potion } | null {
   const r = brewResult(kind, picks);
   if (!r || c.potions.length >= MAX_POTIONS) return null;
+  const power = Math.min(4, r.power + (overcharge ? 1 : 0));
+  const cost = brewCost(kind, r.power, overcharge && power > r.power);
+  if (c.flux < cost) return null;
   const need: Record<string, number> = {};
   for (const k of picks) need[k] = (need[k] ?? 0) + 1;
   for (const [k, n] of Object.entries(need)) if (gemAvailable(c, k) < n) return null;
   const spent = { ...c.spent };
   for (const [k, n] of Object.entries(need)) spent[k] = (spent[k] ?? 0) + n;
-  const potion: Potion = { id, kind, color: r.color, power: r.power };
-  return { collection: { ...c, spent, potions: [...c.potions, potion] }, potion };
+  const potion: Potion = { id, kind, color: r.color, power };
+  return { collection: { ...c, spent, flux: c.flux - cost, potions: [...c.potions, potion] }, potion };
 }
 
 export const removePotion = (c: Collection, id: string): Collection => ({ ...c, potions: c.potions.filter((p) => p.id !== id) });

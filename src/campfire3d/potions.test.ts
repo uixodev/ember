@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { emptyCollection } from './collection';
-import { autoPicks, brew, brewResult, fits, familyOf, coolingElapsed, shownColor, usePotion, MAX_POTIONS, type Potion } from './potions';
+import { autoPicks, brew, brewResult, fits, familyOf, coolingElapsed, shownColor, usePotion, MAX_POTIONS, OVERCHARGE_FLUX, brewCost, type Potion } from './potions';
 
-const col = (gems: Record<string, number>) => ({ ...emptyCollection(), gems });
+const col = (gems: Record<string, number>, flux = 99) => ({ ...emptyCollection(), gems, flux });
 const H = 3_600_000;
 
 describe('recipes', () => {
@@ -102,5 +102,27 @@ describe('effects', () => {
   it('gift doubles, legendary triples', () => {
     expect(usePotion({ id: 'a', kind: 'gift', color: 'sky', power: 1 }, {}, 0, 300, 0).effects.gift).toBe(2);
     expect(usePotion({ id: 'a', kind: 'gift', color: 'sky', power: 4 }, {}, 0, 300, 0).effects.gift).toBe(3);
+  });
+});
+
+describe('flux', () => {
+  const lava3 = ['lava:common', 'lava:common', 'lava:common'];
+  it('brewing burns flux, more for stronger potions', () => {
+    expect(brewCost('heat', 0)).toBeLessThan(brewCost('heat', 3));
+    expect(brewCost('golden', 0)).toBeGreaterThan(brewCost('heat', 0));
+    const r = brew(col({ 'lava:common': 3 }, 10), 'heat', lava3, 'p')!;
+    expect(r.collection.flux).toBe(10 - brewCost('heat', 0));
+  });
+  it('will not brew without enough flux', () => {
+    expect(brew(col({ 'lava:common': 3 }, brewCost('heat', 0) - 1), 'heat', lava3, 'p')).toBeNull();
+  });
+  it('overcharging makes it one step stronger for extra flux', () => {
+    const c = col({ 'lava:common': 3 }, 20);
+    const plain = brew(c, 'heat', lava3, 'a')!, over = brew(c, 'heat', lava3, 'b', true)!;
+    expect(over.potion.power).toBe(plain.potion.power + 1);
+    expect(plain.collection.flux - over.collection.flux).toBe(OVERCHARGE_FLUX);
+    const max = brew(col({ 'lava:legendary': 3 }, 99), 'heat', ['lava:legendary', 'lava:legendary', 'lava:legendary'], 'm', true)!;
+    expect(max.potion.power).toBe(4);
+    expect(max.collection.flux).toBe(99 - brewCost('heat', 4));
   });
 });

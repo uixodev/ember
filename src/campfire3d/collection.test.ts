@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addGem, bestRarity, collectionFromFires, dayKey, emptyCollection, gemCount, recordFeed, rollGems, fuse, fuseBlock, availableGems, FUSE, FLUX_FOR } from './collection';
+import { addGem, bestRarity, collectionFromFires, dayKey, emptyCollection, gemCount, recordFeed, rollGems, fuse, fuseBlock, availableGems, FLUX_FOR } from './collection';
 
 const feed = (c: ReturnType<typeof emptyCollection>, at: number, kind: 'kindling' | 'big' = 'kindling') => recordFeed(c, { kind, xp: 5, levelsGained: 0, at });
 const D = 86_400_000;
@@ -63,16 +63,16 @@ describe('fusing', () => {
     expect(c.flux).toBe(FLUX_FOR.big);
     expect(FLUX_FOR.big).toBeGreaterThan(FLUX_FOR.kindling);
   });
-  it('fuses two gems into one of the next rarity, burning flux', () => {
-    const c = fuse(have(3, 2), 'lava', 'common')!;
+  it('fuses two gems into one of the next rarity, for free', () => {
+    const c = fuse(have(3, 0), 'lava', 'common')!;
     expect(availableGems(c, 'lava', 'common')).toBe(1);
     expect(availableGems(c, 'lava', 'uncommon')).toBe(1);
-    expect(c.flux).toBe(2 - FUSE.common.flux);
+    expect(c.flux).toBe(0);
     expect(gemCount(c, 'lava', 'common')).toBe(3);
   });
   it('says what is missing', () => {
     expect(fuseBlock(have(1, 5), 'lava', 'common')).toMatch(/2 gems/);
-    expect(fuseBlock(have(2, 0), 'lava', 'common')).toMatch(/flux/);
+    expect(fuseBlock(have(2, 0), 'lava', 'common')).toBeNull();
     expect(fuse(have(1, 5), 'lava', 'common')).toBeNull();
     expect(fuseBlock(have(2, 9), 'lava', 'legendary')).toBeTruthy();
   });
@@ -80,6 +80,6 @@ describe('fusing', () => {
     let c: ReturnType<typeof emptyCollection> = { ...emptyCollection(), flux: 100, gems: { 'lava:common': 16 } };
     for (const r of ['common', 'uncommon', 'rare', 'epic'] as const) while (!fuseBlock(c, 'lava', r)) c = fuse(c, 'lava', r)!;
     expect(availableGems(c, 'lava', 'legendary')).toBe(1);
-    expect(100 - c.flux).toBe(8 * 1 + 4 * 1 + 2 * 2 + 1 * 3);
+    expect(c.flux).toBe(100);
   });
 });
