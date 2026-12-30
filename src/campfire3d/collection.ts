@@ -1,4 +1,5 @@
 import type { StickKind } from './sticks';
+import type { Potion } from './potions';
 
 /**
  * What you collect, shared by all your fires: gems. Wood sometimes drops a gem in the colour of the fire it was fed
@@ -28,9 +29,13 @@ export interface Collection {
   wood: Partial<Record<StickKind, number>>;
   /** How many of each gem: key is `${colour}:${rarity}`. */
   gems: Record<string, number>;
+  /** Gems spent on potions, by the same key. What you can still spend is `gems` minus `spent`. */
+  spent: Record<string, number>;
+  /** The potions waiting in the rack. */
+  potions: Potion[];
 }
 
-export const emptyCollection = (): Collection => ({ lifetimeXp: 0, feeds: 0, levelUps: 0, daysFed: 0, streak: 0, bestStreak: 0, lastDay: '', wood: {}, gems: {} });
+export const emptyCollection = (): Collection => ({ lifetimeXp: 0, feeds: 0, levelUps: 0, daysFed: 0, streak: 0, bestStreak: 0, lastDay: '', wood: {}, gems: {}, spent: {}, potions: [] });
 
 // ---- gems ---------------------------------------------------------------------------------------
 

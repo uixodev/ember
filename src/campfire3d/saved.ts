@@ -4,6 +4,7 @@ import { ashFrom, burningFrom, type Ashed, type Burning } from './burning';
 import type { Area } from '../model/types';
 import { CREATURE_IDS, type CreatureId } from './creatures';
 import { MAX_HEAT, SIZE_RATE } from './cooling';
+import { POTION_KINDS, MAX_POTIONS, type Potion, type PotionKind } from './potions';
 import { RARITIES, collectionFromFires, emptyCollection, type Collection } from './collection';
 import { levelOfXp, xpToReach } from './mastery';
 import { PALETTES, type PaletteId } from './palettes';
@@ -34,6 +35,10 @@ export interface Fire {
   main?: boolean;
   /** An area that needs extra attention: it wears a golden crown and a golden ring. */
   focus?: boolean;
+  /** Potion effects still running on this fire. */
+  slow?: { from: number; until: number };
+  gift?: number;
+  tint?: { color: PaletteId; until: number };
   pos?: { x: number; z: number };
   /** Tasks in progress: the wood you fed with "in progress" ticked, still burning in the fire until you tick it done. */
   burning?: Burning[];
@@ -76,6 +81,7 @@ function fireFrom(raw: unknown): Fire | null {
     size, color, style, creature,
     main: r.main === true ? true : undefined,
     focus: r.focus === true ? true : undefined,
+    ...effectsFrom(r),
     burning: burningFrom(r.burning),
     ash: ashFrom(r.ash),
     thoughts: thoughtsFrom(r.thoughts),
@@ -109,10 +115,36 @@ function collectionFrom(raw: unknown, fires: Fire[], events: LogEvent[]): Collec
       ...emptyCollection(),
       lifetimeXp: Math.round(num(r.lifetimeXp, 0, 1e12, 0)), feeds: Math.round(num(r.feeds, 0, 1e9, 0)), levelUps: Math.round(num(r.levelUps, 0, 1e6, 0)),
       daysFed: Math.round(num(r.daysFed, 0, 1e6, 0)), streak: Math.round(num(r.streak, 0, 1e6, 0)), bestStreak: Math.round(num(r.bestStreak, 0, 1e6, 0)),
-      lastDay: typeof r.lastDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.lastDay) ? r.lastDay : '', wood, gems,
+      lastDay: typeof r.lastDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.lastDay) ? r.lastDay : '', wood, gems, spent: spentFrom(r.spent), potions: potionsFrom(r.potions),
     };
   }
   return c;
+}
+
+function spentFrom(raw: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (raw && typeof raw === 'object') for (const [k, v] of Object.entries(raw as Record<string, unknown>)) if (/^[a-z]+:[a-z]+$/.test(k) && typeof v === 'number' && v > 0) out[k] = Math.min(1e6, Math.floor(v));
+  return out;
+}
+
+function potionsFrom(raw: unknown): Potion[] {
+  if (!Array.isArray(raw)) return [];
+  const out: Potion[] = [];
+  for (const p of raw as Record<string, unknown>[]) {
+    if (!p || typeof p.id !== 'string' || !POTION_KINDS.includes(p.kind as PotionKind) || typeof p.color !== 'string' || !(p.color in PALETTES)) continue;
+    out.push({ id: p.id.slice(0, 40), kind: p.kind as PotionKind, color: p.color as PaletteId, power: Math.round(num(p.power, 0, 4, 0)) });
+  }
+  return out.slice(0, MAX_POTIONS);
+}
+
+function effectsFrom(r: Record<string, unknown>): Pick<Fire, 'slow' | 'gift' | 'tint'> {
+  const out: Pick<Fire, 'slow' | 'gift' | 'tint'> = {};
+  const s = r.slow as Record<string, unknown> | undefined;
+  if (s && typeof s.from === 'number' && typeof s.until === 'number') out.slow = { from: num(s.from, 0, 8.64e15, 0), until: num(s.until, 0, 8.64e15, 0) };
+  if (typeof r.gift === 'number' && r.gift >= 2) out.gift = Math.min(3, Math.round(r.gift));
+  const t = r.tint as Record<string, unknown> | undefined;
+  if (t && typeof t.color === 'string' && t.color in PALETTES && typeof t.until === 'number') out.tint = { color: t.color as PaletteId, until: num(t.until, 0, 8.64e15, 0) };
+  return out;
 }
 
 function groundFrom(raw: unknown): GroundGem[] {

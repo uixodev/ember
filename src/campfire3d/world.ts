@@ -792,6 +792,14 @@ export class CampfireWorld {
   setWeather(w: AtmoInput): void { this.atmo.set(w); this.boost(1500); }
   /** The creature that walks between the fires, or null for none. */
   setCompanion(kind: PetId | null): void { this.atmo.setCompanion(kind); this.boost(1500); }
+  /** Which fire is under this point of the screen (pixels, window coordinates), or null. Used to drop a potion on a fire. */
+  fireAtPoint(clientX: number, clientY: number): string | null {
+    const rect = this.canvas.getBoundingClientRect();
+    if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) return null;
+    this.raycaster.setFromCamera(new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1), this.camera);
+    const hit = this.raycaster.intersectObjects([...this.fires.values()].map((f) => f.hit), false)[0];
+    return hit ? (hit.object.userData.fireId as string) : null;
+  }
   /** The companion runs to a fire you just fed. */
   cheerCompanion(fireId: string): void { this.atmo.cheer(fireId); this.boost(3000); }
 

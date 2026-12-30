@@ -21,6 +21,8 @@ import { ThoughtsSheet } from './campfire3d/ThoughtsSheet';
 import { addAsh, addBurning, finishBurning, relightAsh } from './campfire3d/burning';
 import { BurningPanel, WoodPic } from './campfire3d/BurningPanel';
 import { setMusic } from './music';
+import { PotionBottle, PotionsScreen } from './campfire3d/PotionsScreen';
+import { POTIONS, brew, coolingElapsed, removePotion, shownColor, usePotion, type PotionKind } from './campfire3d/potions';
 import { Gem } from './campfire3d/Gem';
 import { RARITIES, addGem, emptyCollection, recordFeed, rollGem, type Collection, type GemDrop } from './campfire3d/collection';
 import { DEFAULT_RUIN_HOURS, HOUR, RUIN_CHOICES, coldForMs, deadForMs, drainPerHour, msUntilNoXp, ruinProgress, xpAfterCold } from './campfire3d/neglect';
@@ -50,9 +52,9 @@ type Live = Fire & { frozen: boolean; draining: boolean; drain: number; smoke: n
 const levelOf = (p: number): Level => (p <= 0 ? 0 : p < 30 ? 1 : p < 70 ? 2 : 3);
 const DAY = 86_400_000;
 /** The XP a fire has right now: it drains while the fire sits at 0%. */
-const currentXp = (f: { percent: number; rate: number; since: number; xp: number; frozenAt?: number }, atReal: number): number => {
+const currentXp = (f: { percent: number; rate: number; since: number; xp: number; frozenAt?: number; slow?: { from: number; until: number } }, atReal: number): number => {
   const at = f.frozenAt ?? atReal;
-  const pct = Math.max(0, f.percent - (f.rate * Math.max(0, at - f.since)) / DAY);
+  const pct = Math.max(0, f.percent - (f.rate * coolingElapsed(f.since, at, f.slow)) / DAY);
   return Math.round(xpAfterCold(f.xp, pct <= 0 ? coldForMs(f.percent, f.rate, f.since, at) : 0));
 };
 /** How fast a fire cools, in percent per day, from slow to fast. */
@@ -140,6 +142,8 @@ export default function Campfire3DPreview() {
   const gemTapRef = useRef<(id: string) => void>(() => undefined);
   const frozenRef = useRef<Set<string>>(new Set());
   const [collectOpen, setCollectOpen] = useState(false);
+  const [potionsOpen, setPotionsOpen] = useState(false);
+  const [flask, setFlask] = useState<{ id: string; x: number; y: number } | null>(null);
   const [rankOpen, setRankOpen] = useState(false);
   const [tasksOpen, setTasksOpen] = useState(false);
   const [cloudEmail, setCloudEmail] = useState('');
@@ -223,7 +227,7 @@ export default function Campfire3DPreview() {
   popId.current = pop?.id ?? null;
   const shown = useMemo<Live[]>(() => fires.map((f) => {
     const at = f.frozenAt ?? now;
-    const pct = Math.max(0, f.percent - (f.rate * Math.max(0, at - f.since)) / DAY);
+    const pct = Math.max(0, f.percent - (f.rate * coolingElapsed(f.since, at, f.slow)) / DAY);
     const coldMs0 = pct <= 0 ? coldForMs(f.percent, f.rate, f.since, at) : 0;
     const xpNow = Math.round(xpAfterCold(f.xp, coldMs0));
     const lvl = levelOfXp(xpNow);
@@ -231,7 +235,7 @@ export default function Campfire3DPreview() {
     const coldMs = coldMs0;
     const frozen = f.frozenAt !== undefined;
     const draining = pct <= 0 && xpNow > 0 && !frozen;
-    return { ...f, frozen, xp: xpNow, draining, drain: draining ? drainPerHour(f.xp, coldMs) : 0, smoke: draining ? Math.min(1, 0.3 + (coldMs / HOUR) / 40) : 0, pct, level: levelOf(pct), progress: pct / 100, lvl, realTier, tier: preview[f.area.id] ?? realTier, coldMs, ruin: ruinProgress(deadForMs(f.xp, coldMs), ruinHours) };
+    return { ...f, color: shownColor(f.color, f.tint, now), frozen, xp: xpNow, draining, drain: draining ? drainPerHour(f.xp, coldMs) : 0, smoke: draining ? Math.min(1, 0.3 + (coldMs / HOUR) / 40) : 0, pct, level: levelOf(pct), progress: pct / 100, lvl, realTier, tier: preview[f.area.id] ?? realTier, coldMs, ruin: ruinProgress(deadForMs(f.xp, coldMs), ruinHours) };
   }), [fires, now, preview, ruinHours]);
   const chosen = shown.find((f) => f.area.id === sel);
   frozenRef.current = new Set(shown.filter((f) => f.frozen).map((f) => f.area.id));
@@ -496,7 +500,7 @@ export default function Campfire3DPreview() {
     const gain = STICKS[kind].gain;
     // XP: what the wood is worth, doubled when the fire is Warm and tripled when it is Hot. Nothing is wasted.
     const mult = xpMultiplier(fire.level);
-    const earned = WOOD_XP[kind] * mult;
+    const earned = WOOD_XP[kind] * mult * (fire.gift ?? 1);
     const before = levelOfXp(fire.xp), after = levelOfXp(fire.xp + earned);
     const newDesign = tierOfLevel(after).tier > tierOfLevel(before).tier;
     window.setTimeout(() => {
@@ -508,7 +512,7 @@ export default function Campfire3DPreview() {
       setSel(fire.area.id);
       setPop({ id: fire.area.id, key: Date.now(), up: after > before, text: after > before ? (newDesign ? `New design: ${tierOfLevel(after).name}` : `Level ${after}`) : undefined, gainXp: earned, mult, from: before, to: after, tierFrom: tierOfLevel(before).tier, tierTo: tierOfLevel(after).tier });
     }, 1300);
-    setFires((all) => all.map((f) => (f.area.id === fire.area.id ? { ...f, percent: Math.min(MAX_HEAT, fire.pct + gain), xp: currentXp(f, Date.now()) + earned, since: Date.now() } : f)));
+    setFires((all) => all.map((f) => (f.area.id === fire.area.id ? { ...f, percent: Math.min(MAX_HEAT, fire.pct + gain), xp: currentXp(f, Date.now()) + earned, since: Date.now(), gift: undefined } : f)));
     if (fire.ruin > 0) window.setTimeout(() => { play('ignite'); setToast({ key: Date.now() + 2, text: fire.ruin >= 1 ? `${fire.area.name || 'The fire'} is rebuilt` : 'The gloom creature runs away' }); }, 700);
     // the collection: wood and XP counted, maybe a gem
     const drop = rollGem(kind, fire.level, fire.color);
@@ -516,6 +520,44 @@ export default function Campfire3DPreview() {
     // a gem hops out of the fire and lands on the ground: tap it to pick it up
     if (drop) window.setTimeout(() => spawnGem(fire, drop), 1500);
     setEvents((all) => [...all, { id: Date.now(), areaId: fire.area.id, areaName: fire.area.name, swatch: PALETTES[fire.color].swatch, at: Date.now(), note, minutes, gain, xp: earned }]);
+  };
+
+  // potions: brewed from gems in the cauldron, dragged from the rack onto a fire
+  const doBrew = (kind: PotionKind, picks: string[]) => {
+    const r = brew(collection, kind, picks, `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`);
+    if (!r) { play('error'); return; }
+    setCollection(r.collection);
+    play('ignite');
+    setToast({ key: Date.now(), text: `${POTIONS[kind].name} potion brewed. Drag it from the rack onto a fire.` });
+  };
+  const potionOn = (potionId: string, fireId: string) => {
+    const fire = shown.find((f) => f.area.id === fireId);
+    const potion = collection.potions.find((p) => p.id === potionId);
+    if (!fire || !potion) return;
+    if (fire.frozen) { play('error'); setToast({ key: Date.now(), text: 'This fire is frozen. Unfreeze it first.' }); return; }
+    const at = Date.now();
+    const u = usePotion(potion, { slow: fire.slow, gift: fire.gift, tint: fire.tint }, fire.pct, MAX_HEAT, at);
+    setFires((all) => all.map((f) => (f.area.id === fireId ? { ...f, ...u.effects, ...(u.heat !== undefined ? { percent: u.heat, xp: currentXp(f, at), since: at } : {}) } : f)));
+    setCollection(removePotion(collection, potionId));
+    play('ignite');
+    worldRef.current?.flare(fireId);
+    if (u.cheer) { worldRef.current?.cheerCompanion(fireId); speak('Yum! Is that for me? Thank you!'); }
+    setToast({ key: at, text: `${POTIONS[potion.kind].name}: ${u.text}` });
+  };
+  const potionOnRef = useRef(potionOn);
+  potionOnRef.current = potionOn;
+  const dragFlask = (id: string) => (e: React.PointerEvent) => {
+    e.preventDefault();
+    unlockAudio();
+    setFlask({ id, x: e.clientX, y: e.clientY });
+    const move = (ev: PointerEvent) => setFlask({ id, x: ev.clientX, y: ev.clientY });
+    const up = (ev: PointerEvent) => {
+      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+      setFlask(null);
+      const fireId = ev.type === 'pointerup' ? worldRef.current?.fireAtPoint(ev.clientX, ev.clientY) : null;
+      if (fireId) potionOnRef.current(id, fireId);
+    };
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
   };
 
   // thoughts beside a fire
@@ -799,6 +841,9 @@ export default function Campfire3DPreview() {
         <button type="button" className="c3-round" aria-label="Gems" onClick={() => { setCollectOpen(true); setToolsOpen(false); }}>
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 20 9 12 21 4 9Z" fill="none" stroke="currentColor" strokeWidth="2.200" strokeLinejoin="round" /><path d="M4 9h16M9 9l3 12 3-12M9 9l3-6 3 6" fill="none" stroke="currentColor" strokeWidth="1.600" strokeLinejoin="round" /></svg>
         </button>
+        <button type="button" className="c3-round" aria-label="Potions" onClick={() => { setPotionsOpen(true); setToolsOpen(false); }}>
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.500 3h5v5l5 9a3 3 0 0 1-2.600 4.500H7.100A3 3 0 0 1 4.500 17l5-9Z" fill="none" stroke="currentColor" strokeWidth="2.200" strokeLinejoin="round" /><path d="M7.500 15h9" fill="none" stroke="currentColor" strokeWidth="2.200" strokeLinecap="round" /></svg>
+        </button>
         <button type="button" className={`c3-round${panel === 'menu' ? ' on' : ''}`} aria-label="More options" aria-expanded={panel === 'menu'} onClick={() => togglePanel('menu')}>
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" fill="none" /><circle cx="16" cy="7" r="2.4" fill="currentColor" /><circle cx="8" cy="17" r="2.4" fill="currentColor" /></svg>
         </button>
@@ -1074,6 +1119,13 @@ export default function Campfire3DPreview() {
                 )}
               </div>
             ); })()}
+            {(chosen.gift || (chosen.slow && chosen.slow.until > now) || (chosen.tint && chosen.tint.until > now)) && (
+              <div className="c3-fx" aria-label="Potion effects">
+                {chosen.gift ? <span>🎁 Next wood {chosen.gift}× XP</span> : null}
+                {chosen.slow && chosen.slow.until > now ? <span>⏳ Cools slowly · {Math.max(1, Math.round((chosen.slow.until - now) / 3_600_000))}h left</span> : null}
+                {chosen.tint && chosen.tint.until > now ? <span>🎨 Dyed · {Math.max(1, Math.round((chosen.tint.until - now) / 3_600_000))}h left</span> : null}
+              </div>
+            )}
             <div className="c3-card-actions">
               {chosen.frozen
                 ? <button type="button" className="c3-act ice" onClick={() => setFrozen([chosen.area.id], false)}>Unfreeze</button>
@@ -1084,6 +1136,17 @@ export default function Campfire3DPreview() {
               </button>
               <button type="button" className="c3-act" onClick={() => togglePanel('customise')}>Customise</button>
             </div>
+          </div>
+        )}
+
+        {(panel !== 'customise' || wide) && !placingId && collection.potions.length > 0 && (
+          <div className="c3-rack" aria-label="Your potions">
+            <span className="c3-rack-label">Potions</span>
+            {collection.potions.map((p) => (
+              <button key={p.id} type="button" className="c3-flask" title={`${POTIONS[p.kind].name}: ${POTIONS[p.kind].blurb(p.power)} Drag onto a fire.`} aria-label={`${POTIONS[p.kind].name} potion. Drag onto a fire.`} onPointerDown={dragFlask(p.id)}>
+                <PotionBottle kind={p.kind} color={p.color} power={p.power} size={40} />
+              </button>
+            ))}
           </div>
         )}
 
@@ -1166,6 +1229,8 @@ export default function Campfire3DPreview() {
           onClose={() => setTasksOpen(false)}
         />
       )}
+      {potionsOpen && <PotionsScreen collection={collection} onBrew={doBrew} onClose={() => setPotionsOpen(false)} />}
+      {flask && (() => { const p = collection.potions.find((x) => x.id === flask.id); return p ? <div className="c3-flask-ghost" style={{ transform: `translate(${flask.x - 30}px, ${flask.y - 58}px) scale(1.5)` }}><PotionBottle kind={p.kind} color={p.color} power={p.power} size={60} /></div> : null; })()}
       {collectOpen && <CollectionScreen collection={collection} onGround={ground.length} onClose={() => setCollectOpen(false)} />}
       {logOpen && (
         <SparkLog
