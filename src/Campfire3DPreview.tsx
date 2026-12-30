@@ -933,7 +933,9 @@ export default function Campfire3DPreview() {
             </div>
             <Segmented value={tab} onChange={setTab} options={[{ value: 'size', label: 'Size' }, { value: 'colour', label: 'Colour' }, { value: 'style', label: 'Style' }, { value: 'creature', label: 'Creature' }, { value: 'level', label: 'Level' }]} />
             <div className="c3-switches">
-              <button type="button" role="switch" aria-checked={!!chosen.focus} className={`c3-pill${chosen.focus ? ' on' : ''}`} onClick={() => patch({ focus: chosen.focus ? undefined : true })}>👑 Needs my attention</button>
+              {(['gold', 'silver', 'bronze'] as const).map((lv) => (
+                <button key={lv} type="button" aria-pressed={chosen.focus === lv} className={`c3-pill c3-prio ${lv}${chosen.focus === lv ? ' on' : ''}`} onClick={() => patch({ focus: chosen.focus === lv ? undefined : lv })}>👑 {lv === 'gold' ? 'Gold' : lv === 'silver' ? 'Silver' : 'Bronze'}</button>
+              ))}
             </div>
             <div className="c3-panel-body">
               {tab === 'level' && (() => {

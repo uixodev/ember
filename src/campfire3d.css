@@ -985,3 +985,11 @@ button.c3-line { padding: 0; min-height: 28px; margin: 0; }
 .pg-ladder div { display: grid; justify-items: center; gap: 3px; font: 600 10px/1.2 var(--font); }
 .pg-ladder b { font: 800 13px/1 var(--font); color: #BDB2FF; }
 .gem-legendary, .gem-epic { overflow: visible; }
+.c3-prio { border-width: 2px; }
+.c3-prio.gold { border-color: #FFC93A; }
+.c3-prio.silver { border-color: #DFE6EE; }
+.c3-prio.bronze { border-color: #C9803F; }
+.c3-prio.on { color: #fff; }
+.c3-prio.gold.on { background: #8A6A12; }
+.c3-prio.silver.on { background: #5E6F82; }
+.c3-prio.bronze.on { background: #7A4318; }

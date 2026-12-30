@@ -53,7 +53,7 @@ export interface FireSpec {
   /** Frozen: the flames, sparks, snow and creatures stand still under ice. */
   frozen?: boolean;
   /** Wears a golden crown and ring: the area to pay attention to. */
-  focus?: boolean;
+  focus?: 'gold' | 'silver' | 'bronze';
   /** Glows brighter (the Moonlight potion). */
   glow?: boolean;
 }
@@ -142,7 +142,7 @@ interface FireObj {
   paintedLevel: Level | null; paintedColor: PaletteId | null;
   logs: LogObj[];
   tier: Tier; decor: TierDecor | null;
-  frozenT: number; frozenShown: number; frozenPainted: boolean; ice: THREE.Group | null; smokeTimer?: number; decorGrow: number; tierSeen: boolean; ruinShown: number; charred: boolean; pest: { id: PestId; obj: Creature } | null; pestShown: number; focusObj: { group: THREE.Group; crown: THREE.Group; ring: THREE.Mesh } | null; focusShown: number; focusTop: number;
+  frozenT: number; frozenShown: number; frozenPainted: boolean; ice: THREE.Group | null; smokeTimer?: number; decorGrow: number; tierSeen: boolean; ruinShown: number; charred: boolean; pest: { id: PestId; obj: Creature } | null; pestShown: number; focusObj: { level: string; group: THREE.Group; crown: THREE.Group; ring: THREE.Mesh } | null; focusShown: number; focusTop: number;
   flames: THREE.Group; creature: { id: CreatureId; obj: Creature } | null; creatureShown: number; facing: number;
 }
 
@@ -1455,13 +1455,14 @@ export class CampfireWorld {
     return c === 'none' ? null : c === 'auto' ? autoCreature(f.id) : c;
   }
 
-  private focusKit: { gold: THREE.MeshStandardMaterial; glow: THREE.MeshBasicMaterial; band: THREE.BufferGeometry; prong: THREE.BufferGeometry; ball: THREE.BufferGeometry; ring: THREE.BufferGeometry } | null = null;
+  private focusKit: { gold: THREE.MeshStandardMaterial; metals: Record<string, { mat: THREE.MeshStandardMaterial; glow: THREE.MeshBasicMaterial; ring: number }>; glow: THREE.MeshBasicMaterial; band: THREE.BufferGeometry; prong: THREE.BufferGeometry; ball: THREE.BufferGeometry; ring: THREE.BufferGeometry } | null = null;
 
   /** A golden crown floating over the fire and a golden ring round its stones, for the areas that need attention. */
   private updateFocus(f: FireObj, dt: number, t: number): void {
     const want = f.spec.focus ? 1 : 0;
     f.focusShown = damp(f.focusShown, want, want ? 3 : 4, dt);
     if (Math.abs(f.focusShown - want) < 0.003) f.focusShown = want;
+    if (f.focusObj && f.spec.focus && f.focusObj.level !== f.spec.focus) { f.group.remove(f.focusObj.group); (f.focusObj.ring.material as THREE.Material).dispose(); f.focusObj = null; }
     if (f.focusShown <= 0 && f.focusObj) { f.group.remove(f.focusObj.group); (f.focusObj.ring.material as THREE.Material).dispose(); f.focusObj = null; return; }
     if (f.focusShown <= 0) return;
     if (!f.focusObj) {
@@ -1469,31 +1470,37 @@ export class CampfireWorld {
         this.focusKit = {
           gold: new THREE.MeshStandardMaterial({ color: 0xffc93a, emissive: 0xffa400, emissiveIntensity: 0.45, roughness: 0.28, metalness: 0.55, flatShading: true, side: THREE.DoubleSide }),
           glow: new THREE.MeshBasicMaterial({ color: 0xffd84d, transparent: true, opacity: 0.85, depthWrite: false }),
+          metals: Object.fromEntries(([['gold', 0xffc93a, 0xffa400, 0xffd84d], ['silver', 0xdfe6ee, 0x9fb4c8, 0xeaf1f8], ['bronze', 0xc9803f, 0x8a4a14, 0xe0a060]] as const).map(([k, c, e, g]) => [k, {
+            mat: new THREE.MeshStandardMaterial({ color: c, emissive: e, emissiveIntensity: 0.45, roughness: 0.28, metalness: 0.55, flatShading: true, side: THREE.DoubleSide }),
+            glow: new THREE.MeshBasicMaterial({ color: g, transparent: true, opacity: 0.85, depthWrite: false }), ring: g,
+          }])),
           band: new THREE.CylinderGeometry(0.3, 0.24, 0.15, 10, 1, true),
           prong: new THREE.ConeGeometry(0.07, 0.24, 6),
           ball: new THREE.SphereGeometry(0.045, 8, 6),
           ring: new THREE.TorusGeometry(1.42, 0.055, 6, 48),
         };
-        this.disposables.push(this.focusKit.gold, this.focusKit.glow, this.focusKit.band, this.focusKit.prong, this.focusKit.ball, this.focusKit.ring);
+        this.disposables.push(this.focusKit.gold, ...Object.values(this.focusKit.metals).flatMap((m) => [m.mat, m.glow]), this.focusKit.glow, this.focusKit.band, this.focusKit.prong, this.focusKit.ball, this.focusKit.ring);
       }
       const k = this.focusKit;
+      const lvl = f.spec.focus ?? 'gold';
+      const m = k.metals[lvl];
       const group = new THREE.Group();
       const crown = new THREE.Group();
-      crown.add(new THREE.Mesh(k.band, k.gold));
+      crown.add(new THREE.Mesh(k.band, m.mat));
       for (let i = 0; i < 5; i++) {
         const a = (i / 5) * Math.PI * 2;
-        const prong = new THREE.Mesh(k.prong, k.gold);
+        const prong = new THREE.Mesh(k.prong, m.mat);
         prong.position.set(Math.cos(a) * 0.27, 0.19, Math.sin(a) * 0.27);
-        const ball = new THREE.Mesh(k.ball, k.glow);
+        const ball = new THREE.Mesh(k.ball, m.glow);
         ball.position.set(Math.cos(a) * 0.27, 0.33, Math.sin(a) * 0.27);
         crown.add(prong, ball);
       }
-      const ring = new THREE.Mesh(k.ring, new THREE.MeshBasicMaterial({ color: 0xffd84d, transparent: true, opacity: 0.85, depthWrite: false }));
+      const ring = new THREE.Mesh(k.ring, new THREE.MeshBasicMaterial({ color: m.ring, transparent: true, opacity: 0.85, depthWrite: false }));
       ring.rotation.x = Math.PI / 2;
       ring.position.y = 0.05;
       group.add(crown, ring);
       f.group.add(group);
-      f.focusObj = { group, crown, ring };
+      f.focusObj = { level: lvl, group, crown, ring };
     }
     // float over the head of the creature standing on the flames, or over the flames
     if (!f.focusTop || this.labelFrame % 6 === 0) {

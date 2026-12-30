@@ -34,7 +34,7 @@ export interface Fire {
   creature: CreatureId | 'auto' | 'none';
   main?: boolean;
   /** An area that needs extra attention: it wears a golden crown and a golden ring. */
-  focus?: boolean;
+  focus?: 'gold' | 'silver' | 'bronze';
   /** Potion effects still running on this fire. */
   slow?: { from: number; until: number };
   gift?: number;
@@ -82,7 +82,7 @@ function fireFrom(raw: unknown): Fire | null {
     percent, xp: Math.round(num(r.xp, 0, 1e12, typeof r.rank === 'number' ? xpToReach(Math.max(1, Math.min(1e5, Math.round(r.rank)))) : -1)), since: num(r.since, 0, 8.64e15, Date.now()), rate: r.customRate === true ? num(r.rate, 1, 2000, SIZE_RATE[size]) : SIZE_RATE[size], customRate: r.customRate === true ? true : undefined, frozenAt: typeof r.frozenAt === 'number' && r.frozenAt > 0 ? num(r.frozenAt, 0, 8.64e15, 0) : undefined,
     size, color, style, creature,
     main: r.main === true ? true : undefined,
-    focus: r.focus === true ? true : undefined,
+    focus: r.focus === 'silver' || r.focus === 'bronze' ? r.focus : r.focus === true || r.focus === 'gold' ? 'gold' : undefined,
     ...effectsFrom(r),
     burning: burningFrom(r.burning),
     ash: ashFrom(r.ash),
