@@ -1,16 +1,21 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Gem } from './Gem';
-import { RARITIES, bestRarity, distinctGemColors, gemCount, gemsOfColor, type Collection } from './collection';
+import { DUST, FUSE, RARITIES, availableGems, bestRarity, distinctGemColors, fuseBlock, gemCount, gemsOfColor, type Collection, type Rarity } from './collection';
 import { PALETTE_IDS, PALETTES, type PaletteId } from './palettes';
 
 /** The gems you have collected: one slot for each fire colour. Tap a slot to see how many of each kind. */
-export function CollectionScreen({ collection, onGround = 0, onClose }: {
+export function CollectionScreen({ collection, onGround = 0, onFuse, onGrind, onClose }: {
   collection: Collection;
   /** Gems lying on the ground that you have not picked up yet. */
   onGround?: number;
+  onFuse: (color: string, rarity: Rarity) => void;
+  onGrind: (color: string, rarity: Rarity) => void;
   onClose: () => void;
 }) {
   const [color, setColor] = useState<PaletteId | null>(null);
+  const [rar, setRar] = useState<Rarity>('common');
+  const detailRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (color) detailRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [color]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
@@ -24,14 +29,14 @@ export function CollectionScreen({ collection, onGround = 0, onClose }: {
       <header className="cl-head">
         <div>
           <h2>Gems</h2>
-          <p>{totalGems} gems · {distinctGemColors(collection)} of {PALETTE_IDS.length} colours</p>
+          <p>{totalGems - Object.values(collection.spent).reduce((a, b) => a + b, 0)} gems · {distinctGemColors(collection)} of {PALETTE_IDS.length} colours · <b className="cl-ash">{collection.ash} ash</b></p>
         </div>
         <button type="button" className="c3-x cl-x" aria-label="Close the gems" onClick={onClose}>×</button>
       </header>
 
       <div className="cl-body">
         <p className="cl-note">
-          Wood sometimes drops a gem in the colour of its fire. Bigger wood and a hotter fire drop more, and better ones.
+          Wood drops common gems in the colour of its fire, sometimes two or three. Tap a colour to open the crucible: burn the ash that feeding leaves to fuse gems into a better one.
           {onGround > 0 ? ` ${onGround} ${onGround === 1 ? 'is' : 'are'} lying on the ground by your fires: tap ${onGround === 1 ? 'it' : 'them'} to pick up.` : ''}
         </p>
         <div className="cl-grid gems">
@@ -47,20 +52,34 @@ export function CollectionScreen({ collection, onGround = 0, onClose }: {
             );
           })}
         </div>
-        {color && (
-          <div className="cl-detail">
-            <b>{PALETTES[color].name}</b>
-            <div className="cl-rarities">
-              {RARITIES.map((r) => (
-                <div key={r.id} className={gemCount(collection, color, r.id) ? '' : 'none'}>
-                  <Gem color={color} rarity={r.id} size={34} dim={!gemCount(collection, color, r.id)} />
-                  <span>{r.name}</span>
-                  <i>{gemCount(collection, color, r.id)}</i>
+        {color && (() => {
+          const f = rar === 'legendary' ? null : FUSE[rar];
+          const block = fuseBlock(collection, color, rar);
+          const have = availableGems(collection, color, rar);
+          const name = (r: Rarity) => RARITIES.find((x) => x.id === r)?.name ?? r;
+          return (
+            <div className="cl-detail" ref={detailRef}>
+              <b>{PALETTES[color].name}<small className="cl-dust"> · {collection.dust[color] ?? 0} dust</small></b>
+              <div className="cl-rarities">
+                {RARITIES.map((r) => (
+                  <button key={r.id} type="button" aria-pressed={rar === r.id} className={`${availableGems(collection, color, r.id) ? '' : 'none'}${rar === r.id ? ' on' : ''}`} onClick={() => setRar(r.id)}>
+                    <Gem color={color} rarity={r.id} size={34} dim={!gemCount(collection, color, r.id)} />
+                    <span>{r.name}</span>
+                    <i>{availableGems(collection, color, r.id)}</i>
+                  </button>
+                ))}
+              </div>
+              <div className="cl-crucible">
+                <p>{f ? `${f.count} ${name(rar)} + ${f.ash} ash makes 1 ${name(f.to)}.` : 'Legendary is the best a gem can be.'}</p>
+                <div className="cl-acts">
+                  {f && <button type="button" className="cl-fuse" disabled={!!block} onClick={() => onFuse(color, rar)}>{block ? 'Fuse' : `Fuse into ${name(f.to)}`}</button>}
+                  <button type="button" className="cl-grind" disabled={have < 1} onClick={() => onGrind(color, rar)}>Grind to {DUST[rar]} dust</button>
                 </div>
-              ))}
+                {block && f && have > 0 && <small className="cl-why">{block}</small>}
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
       </div>
     </div>
   );

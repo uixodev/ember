@@ -24,7 +24,7 @@ import { setMusic } from './music';
 import { PotionBottle, PotionsScreen } from './campfire3d/PotionsScreen';
 import { POTIONS, brew, coolingElapsed, removePotion, shownColor, usePotion, type PotionKind } from './campfire3d/potions';
 import { Gem } from './campfire3d/Gem';
-import { RARITIES, addGem, emptyCollection, recordFeed, rollGem, type Collection, type GemDrop } from './campfire3d/collection';
+import { RARITIES, addGem, emptyCollection, recordFeed, rollGems, fuse, grind, DUST, FUSE, type Rarity, type Collection, type GemDrop } from './campfire3d/collection';
 import { DEFAULT_RUIN_HOURS, HOUR, RUIN_CHOICES, coldForMs, deadForMs, drainPerHour, msUntilNoXp, ruinProgress, xpAfterCold } from './campfire3d/neglect';
 import { SparkLog, type LogEvent } from './campfire3d/SparkLog';
 import { ConfirmSheet } from './components/ui/Sheets';
@@ -467,8 +467,7 @@ export default function Campfire3DPreview() {
     if (!g) return;
     worldRef.current?.collectGem(id);
     setGround((all) => all.filter((x) => x.id !== id));
-    const col = addGem(collection, { color: g.color, rarity: g.rarity });
-    setCollection(col);
+    setCollection((c) => addGem(c, { color: g.color, rarity: g.rarity }));
     if (quiet) return;
     play('fed');
     setToast({ key: Date.now(), text: `${RARITIES.find((x) => x.id === g.rarity)?.name} ${PALETTES[g.color].name} gem collected`, gem: { color: g.color, rarity: g.rarity } });
@@ -518,11 +517,28 @@ export default function Campfire3DPreview() {
     // the collection: wood and XP counted, maybe a gem
     // a Lucky potion makes the first roll certain to pass, the rest stays random
     let sure = !!fire.lucky;
-    const drop = rollGem(kind, fire.level, fire.color, fire.lucky ? () => (sure ? ((sure = false), 0) : Math.random()) : undefined);
+    const drops = rollGems(kind, fire.level, fire.color, fire.lucky ? () => (sure ? ((sure = false), 0) : Math.random()) : undefined);
     setCollection(recordFeed(collection, { kind, xp: earned, levelsGained: after - before, at: Date.now() }));
     // a gem hops out of the fire and lands on the ground: tap it to pick it up
-    if (drop) window.setTimeout(() => spawnGem(fire, drop), 1500);
+    drops.forEach((drop, i) => window.setTimeout(() => spawnGem(fire, drop), 1500 + i * 450));
     setEvents((all) => [...all, { id: Date.now(), areaId: fire.area.id, areaName: fire.area.name, swatch: PALETTES[fire.color].swatch, at: Date.now(), note, minutes, gain, xp: earned }]);
+  };
+
+  // the crucible: burn ash to fuse gems into a better one, or grind one to dust
+  const doFuse = (color: string, rarity: Rarity) => {
+    const next = fuse(collection, color, rarity);
+    if (!next || rarity === 'legendary') { play('error'); return; }
+    setCollection(next);
+    const to = FUSE[rarity].to;
+    play(to === 'legendary' || to === 'epic' ? 'big' : 'levelUp');
+    setToast({ key: Date.now(), text: `${RARITIES.find((x) => x.id === to)?.name} ${PALETTES[color as PaletteId].name} gem made`, gem: { color, rarity: to } });
+  };
+  const doGrind = (color: string, rarity: Rarity) => {
+    const next = grind(collection, color, rarity);
+    if (!next) { play('error'); return; }
+    setCollection(next);
+    play('fed');
+    setToast({ key: Date.now(), text: `${DUST[rarity]} ${PALETTES[color as PaletteId].name} dust` });
   };
 
   // potions: brewed from gems in the cauldron, dragged from the rack onto a fire
@@ -1268,7 +1284,7 @@ export default function Campfire3DPreview() {
       )}
       {potionsOpen && <PotionsScreen collection={collection} onBrew={doBrew} onClose={() => setPotionsOpen(false)} />}
       {flask && (() => { const p = collection.potions.find((x) => x.id === flask.id); return p ? <div className="c3-flask-ghost" style={{ transform: `translate(${flask.x - 30}px, ${flask.y - 58}px) scale(1.5)` }}><PotionBottle kind={p.kind} color={p.color} power={p.power} size={60} /></div> : null; })()}
-      {collectOpen && <CollectionScreen collection={collection} onGround={ground.length} onClose={() => setCollectOpen(false)} />}
+      {collectOpen && <CollectionScreen collection={collection} onGround={ground.length} onFuse={doFuse} onGrind={doGrind} onClose={() => setCollectOpen(false)} />}
       {logOpen && (
         <SparkLog
           events={events} now={now}
