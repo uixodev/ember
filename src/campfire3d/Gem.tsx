@@ -122,7 +122,7 @@ export function Gem({ color, rarity, size = 40, dim = false }: { color: string; 
       </g>
       {rarity === 'legendary' && !dim && orbitLayer(true)}
       {!dim && (rarity === 'rare' || rarity === 'epic') && <path d="M27 2.500v5M24.500 5h5" stroke="#fff" strokeWidth="1.500" strokeLinecap="round" />}
-      {!dim && (rarity === 'epic' || rarity === 'legendary') && <path d="M4 22v4M2 24h4" stroke="#fff" strokeWidth="1.400" strokeLinecap="round" />}
+      {!dim && rarity === 'epic' && <path d="M4 22v4M2 24h4" stroke="#fff" strokeWidth="1.400" strokeLinecap="round" />}
     </svg>
   );
 }
