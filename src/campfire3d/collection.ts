@@ -3,8 +3,8 @@ import type { Potion } from './potions';
 
 /**
  * What you collect, shared by all your fires: gems. Wood drops common gems in the colour of the fire it was fed to, and
- * you pick them up from the ground. Better gems are made by fusing common ones in the crucible, which burns ash that
- * feeding wood leaves behind. A gem you do not need can be ground to dust of its colour. All creatures are open from the start.
+ * you pick them up from the ground. Better gems are made by dragging one gem onto another of the same colour and rarity:
+ * they fuse into one of the next rarity, and the fusing burns flux, which feeding wood makes. All creatures are open from the start.
  */
 
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
@@ -30,17 +30,15 @@ export interface Collection {
   wood: Partial<Record<StickKind, number>>;
   /** How many of each gem: key is `${colour}:${rarity}`. */
   gems: Record<string, number>;
-  /** Gems spent on potions, fused or ground, by the same key. What you can still spend is `gems` minus `spent`. */
+  /** Gems spent on potions or fused away, by the same key. What you can still spend is `gems` minus `spent`. */
   spent: Record<string, number>;
   /** The potions waiting in the rack. */
   potions: Potion[];
-  /** Ash left behind by feeding wood. Fusing gems burns it. */
-  ash: number;
-  /** Dust of each colour, from grinding gems of it. */
-  dust: Record<string, number>;
+  /** Flux, made by feeding wood. Fusing gems burns it. */
+  flux: number;
 }
 
-export const emptyCollection = (): Collection => ({ lifetimeXp: 0, feeds: 0, levelUps: 0, daysFed: 0, streak: 0, bestStreak: 0, lastDay: '', wood: {}, gems: {}, spent: {}, potions: [], ash: 0, dust: {} });
+export const emptyCollection = (): Collection => ({ lifetimeXp: 0, feeds: 0, levelUps: 0, daysFed: 0, streak: 0, bestStreak: 0, lastDay: '', wood: {}, gems: {}, spent: {}, potions: [], flux: 0 });
 
 // ---- gems ---------------------------------------------------------------------------------------
 
@@ -88,7 +86,7 @@ export function recordFeed(c: Collection, feed: { kind: StickKind; xp: number; l
     bestStreak: Math.max(c.bestStreak, streak),
     lastDay: today,
     wood: { ...c.wood, [feed.kind]: (c.wood[feed.kind] ?? 0) + 1 },
-    ash: c.ash + ASH_FOR[feed.kind],
+    flux: c.flux + FLUX_FOR[feed.kind],
   };
 }
 
@@ -103,44 +101,36 @@ export function collectionFromFires(fires: { xp: number; level: number }[], feed
   return { ...c, lifetimeXp: fires.reduce((n, f) => n + f.xp, 0), levelUps: fires.reduce((n, f) => n + Math.max(0, f.level - 1), 0), feeds };
 }
 
-// ---- the crucible: fusing, grinding, ash --------------------------------------------------------
+// ---- fusing, flux -------------------------------------------------------------------------------
 
-/** How much ash a piece of wood leaves behind. */
-export const ASH_FOR: Record<StickKind, number> = { kindling: 1, branch: 1, split: 2, log: 3, big: 5 };
+/** How much flux a piece of wood makes. */
+export const FLUX_FOR: Record<StickKind, number> = { kindling: 1, branch: 1, split: 2, log: 3, big: 5 };
 
-/** How many gems of a rarity make one of the next, and how much ash that burns. */
-export const FUSE: Record<Exclude<Rarity, 'legendary'>, { count: number; ash: number; to: Rarity }> = {
-  common: { count: 3, ash: 1, to: 'uncommon' },
-  uncommon: { count: 3, ash: 2, to: 'rare' },
-  rare: { count: 2, ash: 4, to: 'epic' },
-  epic: { count: 2, ash: 8, to: 'legendary' },
+/** Two gems of one colour and rarity fuse into one of the next, and the fusing burns some flux. */
+export const FUSE_COUNT = 2;
+export const FUSE: Record<Exclude<Rarity, 'legendary'>, { flux: number; to: Rarity }> = {
+  common: { flux: 1, to: 'uncommon' },
+  uncommon: { flux: 1, to: 'rare' },
+  rare: { flux: 2, to: 'epic' },
+  epic: { flux: 3, to: 'legendary' },
 };
-/** Dust from grinding one gem. */
-export const DUST: Record<Rarity, number> = { common: 1, uncommon: 3, rare: 9, epic: 27, legendary: 81 };
 
 export const availableGems = (c: Collection, color: string, rarity: Rarity): number => Math.max(0, gemCount(c, color, rarity) - (c.spent[`${color}:${rarity}`] ?? 0));
-const spend = (c: Collection, key: string, n: number): Collection => ({ ...c, spent: { ...c.spent, [key]: (c.spent[key] ?? 0) + n } });
 
-/** Why a fusion cannot happen yet, or null when it can. */
+/** Why a fusion cannot happen, or null when it can. */
 export function fuseBlock(c: Collection, color: string, rarity: Rarity): string | null {
   if (rarity === 'legendary') return 'Legendary is the best there is';
-  const f = FUSE[rarity];
   const have = availableGems(c, color, rarity);
-  if (have < f.count) return `Needs ${f.count} gems, you have ${have}`;
-  if (c.ash < f.ash) return `Needs ${f.ash} ash, you have ${c.ash}`;
+  if (have < FUSE_COUNT) return `You need ${FUSE_COUNT} gems of the same kind`;
+  const f = FUSE[rarity];
+  if (c.flux < f.flux) return `You need ${f.flux} flux, you have ${c.flux}`;
   return null;
 }
 
-/** Burn ash to turn several gems of one colour into one of the next rarity. */
+/** Fuse two gems into one of the next rarity, burning flux. */
 export function fuse(c: Collection, color: string, rarity: Rarity): Collection | null {
   if (fuseBlock(c, color, rarity) || rarity === 'legendary') return null;
   const f = FUSE[rarity];
-  return addGem({ ...spend(c, `${color}:${rarity}`, f.count), ash: c.ash - f.ash }, { color, rarity: f.to });
-}
-
-/** Grind one gem to dust of its colour. */
-export function grind(c: Collection, color: string, rarity: Rarity): Collection | null {
-  if (availableGems(c, color, rarity) < 1) return null;
-  const s = spend(c, `${color}:${rarity}`, 1);
-  return { ...s, dust: { ...s.dust, [color]: (s.dust[color] ?? 0) + DUST[rarity] } };
+  const key = `${color}:${rarity}`;
+  return addGem({ ...c, spent: { ...c.spent, [key]: (c.spent[key] ?? 0) + FUSE_COUNT }, flux: c.flux - f.flux }, { color, rarity: f.to });
 }

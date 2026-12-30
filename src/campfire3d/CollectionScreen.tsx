@@ -1,19 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import { Gem } from './Gem';
-import { DUST, FUSE, RARITIES, availableGems, bestRarity, distinctGemColors, fuseBlock, gemCount, gemsOfColor, type Collection, type Rarity } from './collection';
+import { FUSE, FUSE_COUNT, RARITIES, availableGems, bestRarity, distinctGemColors, gemCount, gemsOfColor, type Collection, type Rarity } from './collection';
 import { PALETTE_IDS, PALETTES, type PaletteId } from './palettes';
 
 /** The gems you have collected: one slot for each fire colour. Tap a slot to see how many of each kind. */
-export function CollectionScreen({ collection, onGround = 0, onFuse, onGrind, onClose }: {
+export function CollectionScreen({ collection, onGround = 0, onFuse, onClose }: {
   collection: Collection;
   /** Gems lying on the ground that you have not picked up yet. */
   onGround?: number;
   onFuse: (color: string, rarity: Rarity) => void;
-  onGrind: (color: string, rarity: Rarity) => void;
   onClose: () => void;
 }) {
   const [color, setColor] = useState<PaletteId | null>(null);
-  const [rar, setRar] = useState<Rarity>('common');
+  /** The gem picked up by a tap, waiting for a partner. */
+  const [picked, setPicked] = useState<{ rarity: Rarity; i: number } | null>(null);
+  const [drag, setDrag] = useState<{ rarity: Rarity; i: number; x: number; y: number } | null>(null);
+  const justDragged = useRef(false);
+  const dragRef = useRef<{ rarity: Rarity; i: number; sx: number; sy: number; moved: boolean } | null>(null);
   const detailRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (color) detailRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [color]);
   useEffect(() => {
@@ -29,14 +32,14 @@ export function CollectionScreen({ collection, onGround = 0, onFuse, onGrind, on
       <header className="cl-head">
         <div>
           <h2>Gems</h2>
-          <p>{totalGems - Object.values(collection.spent).reduce((a, b) => a + b, 0)} gems · {distinctGemColors(collection)} of {PALETTE_IDS.length} colours · <b className="cl-ash">{collection.ash} ash</b></p>
+          <p>{totalGems - Object.values(collection.spent).reduce((a, b) => a + b, 0)} gems · {distinctGemColors(collection)} of {PALETTE_IDS.length} colours · <b className="cl-flux">{collection.flux} flux</b></p>
         </div>
         <button type="button" className="c3-x cl-x" aria-label="Close the gems" onClick={onClose}>×</button>
       </header>
 
       <div className="cl-body">
         <p className="cl-note">
-          Wood drops common gems in the colour of its fire, sometimes two or three. Tap a colour to open the crucible: burn the ash that feeding leaves to fuse gems into a better one.
+          Wood drops common gems in the colour of its fire, sometimes two or three. Open a colour and drag one gem onto another of the same kind: they fuse into one of the next rarity. Fusing burns flux, which feeding wood makes.
           {onGround > 0 ? ` ${onGround} ${onGround === 1 ? 'is' : 'are'} lying on the ground by your fires: tap ${onGround === 1 ? 'it' : 'them'} to pick up.` : ''}
         </p>
         <div className="cl-grid gems">
@@ -52,34 +55,60 @@ export function CollectionScreen({ collection, onGround = 0, onFuse, onGrind, on
             );
           })}
         </div>
-        {color && (() => {
-          const f = rar === 'legendary' ? null : FUSE[rar];
-          const block = fuseBlock(collection, color, rar);
-          const have = availableGems(collection, color, rar);
-          const name = (r: Rarity) => RARITIES.find((x) => x.id === r)?.name ?? r;
-          return (
-            <div className="cl-detail" ref={detailRef}>
-              <b>{PALETTES[color].name}<small className="cl-dust"> · {collection.dust[color] ?? 0} dust</small></b>
-              <div className="cl-rarities">
-                {RARITIES.map((r) => (
-                  <button key={r.id} type="button" aria-pressed={rar === r.id} className={`${availableGems(collection, color, r.id) ? '' : 'none'}${rar === r.id ? ' on' : ''}`} onClick={() => setRar(r.id)}>
-                    <Gem color={color} rarity={r.id} size={34} dim={!gemCount(collection, color, r.id)} />
-                    <span>{r.name}</span>
-                    <i>{availableGems(collection, color, r.id)}</i>
-                  </button>
-                ))}
-              </div>
-              <div className="cl-crucible">
-                <p>{f ? `${f.count} ${name(rar)} + ${f.ash} ash makes 1 ${name(f.to)}.` : 'Legendary is the best a gem can be.'}</p>
-                <div className="cl-acts">
-                  {f && <button type="button" className="cl-fuse" disabled={!!block} onClick={() => onFuse(color, rar)}>{block ? 'Fuse' : `Fuse into ${name(f.to)}`}</button>}
-                  <button type="button" className="cl-grind" disabled={have < 1} onClick={() => onGrind(color, rar)}>Grind to {DUST[rar]} dust</button>
+        {color && (
+          <div className="cl-detail" ref={detailRef}>
+            <b>{PALETTES[color].name}</b>
+            {[...RARITIES].reverse().map((r) => {
+              const n = availableGems(collection, color, r.id);
+              const f = r.id === 'legendary' ? null : FUSE[r.id];
+              if (!n && !gemCount(collection, color, r.id)) return null;
+              return (
+                <div key={r.id} className="cl-row">
+                  <div className="cl-rowhead">
+                    <span className={`cl-rar ${r.id}`}>{r.name}</span>
+                    <i>{n}</i>
+                    <small>{f ? `${FUSE_COUNT} + ${f.flux} flux → ${RARITIES.find((x) => x.id === f.to)?.name}` : 'the best'}</small>
+                  </div>
+                  <div className="cl-stack">
+                    {n === 0 && <em>none left</em>}
+                    {Array.from({ length: Math.min(n, 8) }, (_, i) => {
+                      const live = drag?.rarity === r.id;
+                      const isSrc = (drag?.rarity === r.id && drag.i === i) || (picked?.rarity === r.id && picked.i === i);
+                      return (
+                        <button key={i} type="button" data-slot={`${r.id}:${i}`} className={`cl-pc${isSrc ? ' lift' : ''}${live && !isSrc && f && n >= FUSE_COUNT ? ' target' : ''}`} aria-label={`${r.name} ${PALETTES[color].name} gem ${i + 1}`}
+                          onPointerDown={(e) => { if (!f) return; dragRef.current = { rarity: r.id, i, sx: e.clientX, sy: e.clientY, moved: false }; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); }}
+                          onPointerMove={(e) => {
+                            const d = dragRef.current; if (!d) return;
+                            if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 8) d.moved = true;
+                            if (d.moved) setDrag({ rarity: d.rarity, i: d.i, x: e.clientX, y: e.clientY });
+                          }}
+                          onPointerUp={(e) => {
+                            const d = dragRef.current; dragRef.current = null;
+                            if (!d || !d.moved) return;
+                            setDrag(null); setPicked(null); justDragged.current = true; window.setTimeout(() => { justDragged.current = false; }, 0);
+                            const over = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-slot]') as HTMLElement | null;
+                            const [rr, ii] = (over?.dataset.slot ?? '').split(':');
+                            if (rr === d.rarity && Number(ii) !== d.i) onFuse(color, d.rarity);
+                          }}
+                          onPointerCancel={() => { dragRef.current = null; setDrag(null); }}
+                          onClick={() => {
+                            if (!f || justDragged.current) return;
+                            if (picked && picked.rarity === r.id && picked.i !== i) { setPicked(null); onFuse(color, r.id); }
+                            else setPicked((p) => (p && p.rarity === r.id && p.i === i ? null : { rarity: r.id, i }));
+                          }}>
+                          <Gem color={color} rarity={r.id} size={38} />
+                        </button>
+                      );
+                    })}
+                    {n > 8 && <span className="cl-more">+{n - 8}</span>}
+                  </div>
                 </div>
-                {block && f && have > 0 && <small className="cl-why">{block}</small>}
-              </div>
-            </div>
-          );
-        })()}
+              );
+            })}
+            <p className="cl-tip">{picked || drag ? 'Now drop it on another gem of the same kind.' : 'Drag a gem onto another of the same kind (or tap one, then the other).'}</p>
+          </div>
+        )}
+        {drag && color && <div className="cl-ghost" style={{ transform: `translate(${drag.x - 24}px, ${drag.y - 24}px)` }}><Gem color={color} rarity={drag.rarity} size={48} /></div>}
       </div>
     </div>
   );

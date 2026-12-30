@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addGem, bestRarity, collectionFromFires, dayKey, emptyCollection, gemCount, recordFeed, rollGems, fuse, fuseBlock, grind, availableGems, FUSE, ASH_FOR } from './collection';
+import { addGem, bestRarity, collectionFromFires, dayKey, emptyCollection, gemCount, recordFeed, rollGems, fuse, fuseBlock, availableGems, FUSE, FLUX_FOR } from './collection';
 
 const feed = (c: ReturnType<typeof emptyCollection>, at: number, kind: 'kindling' | 'big' = 'kindling') => recordFeed(c, { kind, xp: 5, levelsGained: 0, at });
 const D = 86_400_000;
@@ -56,35 +56,30 @@ describe('days and streaks', () => {
   });
 });
 
-describe('the crucible', () => {
-  const have = (n: number, ash: number) => ({ ...emptyCollection(), ash, gems: { 'lava:common': n } });
-  it('feeding leaves ash, more for bigger wood', () => {
+describe('fusing', () => {
+  const have = (n: number, flux: number) => ({ ...emptyCollection(), flux, gems: { 'lava:common': n } as Record<string, number> });
+  it('feeding makes flux, more for bigger wood', () => {
     const c = recordFeed(emptyCollection(), { kind: 'big', xp: 5, levelsGained: 0, at: noon });
-    expect(c.ash).toBe(ASH_FOR.big);
-    expect(ASH_FOR.big).toBeGreaterThan(ASH_FOR.kindling);
+    expect(c.flux).toBe(FLUX_FOR.big);
+    expect(FLUX_FOR.big).toBeGreaterThan(FLUX_FOR.kindling);
   });
-  it('fuses commons into the next rarity, burning ash', () => {
-    const c = fuse(have(4, 2), 'lava', 'common')!;
-    expect(availableGems(c, 'lava', 'common')).toBe(4 - FUSE.common.count);
+  it('fuses two gems into one of the next rarity, burning flux', () => {
+    const c = fuse(have(3, 2), 'lava', 'common')!;
+    expect(availableGems(c, 'lava', 'common')).toBe(1);
     expect(availableGems(c, 'lava', 'uncommon')).toBe(1);
-    expect(c.ash).toBe(2 - FUSE.common.ash);
-    expect(gemCount(c, 'lava', 'common')).toBe(4);
+    expect(c.flux).toBe(2 - FUSE.common.flux);
+    expect(gemCount(c, 'lava', 'common')).toBe(3);
   });
   it('says what is missing', () => {
-    expect(fuseBlock(have(2, 5), 'lava', 'common')).toMatch(/3 gems/);
-    expect(fuseBlock(have(3, 0), 'lava', 'common')).toMatch(/ash/);
-    expect(fuse(have(2, 5), 'lava', 'common')).toBeNull();
-    expect(fuseBlock(have(3, 3), 'lava', 'legendary')).toBeTruthy();
+    expect(fuseBlock(have(1, 5), 'lava', 'common')).toMatch(/2 gems/);
+    expect(fuseBlock(have(2, 0), 'lava', 'common')).toMatch(/flux/);
+    expect(fuse(have(1, 5), 'lava', 'common')).toBeNull();
+    expect(fuseBlock(have(2, 9), 'lava', 'legendary')).toBeTruthy();
   });
-  it('climbs the whole ladder', () => {
-    let c: ReturnType<typeof emptyCollection> = { ...emptyCollection(), ash: 100, gems: { 'lava:common': 36 } };
+  it('climbs the whole ladder: 16 commons make a legendary', () => {
+    let c: ReturnType<typeof emptyCollection> = { ...emptyCollection(), flux: 100, gems: { 'lava:common': 16 } };
     for (const r of ['common', 'uncommon', 'rare', 'epic'] as const) while (!fuseBlock(c, 'lava', r)) c = fuse(c, 'lava', r)!;
     expect(availableGems(c, 'lava', 'legendary')).toBe(1);
-  });
-  it('grinds a gem to dust of its colour', () => {
-    const c = grind(have(1, 0), 'lava', 'common')!;
-    expect(c.dust.lava).toBe(1);
-    expect(availableGems(c, 'lava', 'common')).toBe(0);
-    expect(grind(c, 'lava', 'common')).toBeNull();
+    expect(100 - c.flux).toBe(8 * 1 + 4 * 1 + 2 * 2 + 1 * 3);
   });
 });

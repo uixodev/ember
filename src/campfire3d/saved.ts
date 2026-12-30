@@ -117,16 +117,10 @@ function collectionFrom(raw: unknown, fires: Fire[], events: LogEvent[]): Collec
       ...emptyCollection(),
       lifetimeXp: Math.round(num(r.lifetimeXp, 0, 1e12, 0)), feeds: Math.round(num(r.feeds, 0, 1e9, 0)), levelUps: Math.round(num(r.levelUps, 0, 1e6, 0)),
       daysFed: Math.round(num(r.daysFed, 0, 1e6, 0)), streak: Math.round(num(r.streak, 0, 1e6, 0)), bestStreak: Math.round(num(r.bestStreak, 0, 1e6, 0)),
-      lastDay: typeof r.lastDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.lastDay) ? r.lastDay : '', wood, gems, spent: spentFrom(r.spent), potions: potionsFrom(r.potions), ash: Math.round(num(r.ash, 0, 1e6, 0)), dust: dustFrom(r.dust),
+      lastDay: typeof r.lastDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.lastDay) ? r.lastDay : '', wood, gems, spent: spentFrom(r.spent), potions: potionsFrom(r.potions), flux: Math.round(num(r.flux ?? r.ash, 0, 1e6, 0)),
     };
   }
   return c;
-}
-
-function dustFrom(raw: unknown): Record<string, number> {
-  const out: Record<string, number> = {};
-  if (raw && typeof raw === 'object') for (const [k, v] of Object.entries(raw as Record<string, unknown>)) if (/^[a-z]+$/.test(k) && typeof v === 'number' && v > 0) out[k] = Math.min(1e9, Math.floor(v));
-  return out;
 }
 
 function spentFrom(raw: unknown): Record<string, number> {
