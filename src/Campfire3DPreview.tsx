@@ -425,6 +425,7 @@ export default function Campfire3DPreview() {
     const measure = () => {
       const bottom = bottomRef.current?.offsetHeight ?? 0;
       stageRef.current?.style.setProperty('--c3-bottom', `${bottom}px`);
+      stageRef.current?.style.setProperty('--c3-right', `${Math.round(window.innerWidth - (bottomRef.current?.getBoundingClientRect().right ?? window.innerWidth))}px`);
       stageRef.current?.style.setProperty('--c3-left', `${Math.round(bottomRef.current?.getBoundingClientRect().left ?? 0)}px`);
       // on a wide screen a panel opens as a drawer on the right: the scene is then centred in what is left
       const drawer = window.matchMedia('(min-width: 900px)').matches ? stageRef.current?.querySelector('.c3-panel') : null;
