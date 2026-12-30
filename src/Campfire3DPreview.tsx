@@ -1265,11 +1265,11 @@ export default function Campfire3DPreview() {
             ); })()}
             {(chosen.gift || chosen.lucky || chosen.glow || (chosen.slow && chosen.slow.until > now) || (chosen.tint && chosen.tint.until > now)) && (
               <div className="c3-fx" aria-label="Potion effects">
-                {chosen.gift ? <span>🎁 Next wood {chosen.gift}× XP</span> : null}
-                {chosen.lucky ? <span>🍀 Next wood drops a gem</span> : null}
-                {chosen.glow ? <span>🌙 Glowing · {Math.max(1, Math.round(((fires.find((x) => x.area.id === chosen.area.id)?.glow ?? 0) - now) / 3_600_000))}h left</span> : null}
-                {chosen.slow && chosen.slow.until > now ? <span>⏳ Cools slowly · {Math.max(1, Math.round((chosen.slow.until - now) / 3_600_000))}h left</span> : null}
-                {chosen.tint && chosen.tint.until > now ? <span>🎨 Dyed · {Math.max(1, Math.round((chosen.tint.until - now) / 3_600_000))}h left</span> : null}
+                {chosen.gift ? <span title={`Next wood gives ${chosen.gift}× XP`}>🎁</span> : null}
+                {chosen.lucky ? <span title="The next wood drops a gem">🍀</span> : null}
+                {chosen.glow ? (() => { const h = Math.max(1, Math.round(((fires.find((x) => x.area.id === chosen.area.id)?.glow ?? 0) - now) / 3_600_000)); return <span title={`Glowing, ${h} h left`}>🌙</span>; })() : null}
+                {chosen.slow && chosen.slow.until > now ? (() => { const h = Math.max(1, Math.round((chosen.slow.until - now) / 3_600_000)); return <span title={`Cools slowly, ${h} h left`}>⏳</span>; })() : null}
+                {chosen.tint && chosen.tint.until > now ? (() => { const h = Math.max(1, Math.round((chosen.tint.until - now) / 3_600_000)); return <span title={`Dyed, ${h} h left`}>🎨</span>; })() : null}
               </div>
             )}
             <div className="c3-card-actions">
