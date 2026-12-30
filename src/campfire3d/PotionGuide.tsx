@@ -1,11 +1,8 @@
 import { useEffect } from 'react';
-import { PotionBottle } from './PotionBottle';
-import { FluxIcon } from './FluxIcon';
 import { FLUX_FOR } from './collection';
-import { BREW_GEMS, MAX_POTIONS, OVERCHARGE_FLUX, POTIONS, POTION_KINDS, brewCost, recipeSwatchIds } from './potions';
-import { PALETTES } from './palettes';
+import { BREW_GEMS, MAX_POTIONS, OVERCHARGE_FLUX } from './potions';
 
-/** How gems, flux and potions work, and the book of every recipe. Nothing is made here: brewing is in the Gems screen. */
+/** How gems, flux and potions work. Nothing is made here: fusing and brewing are in the Gems screen. */
 export function PotionGuide({ onOpenGems, onClose }: { onOpenGems: () => void; onClose: () => void }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -32,27 +29,6 @@ export function PotionGuide({ onOpenGems, onClose }: { onOpenGems: () => void; o
           ))}
         </ol>
         <button type="button" className="pg-go" onClick={onOpenGems}>Open Gems</button>
-
-        <h3 className="pt-h">Recipe book</h3>
-        <div className="pt-recipes">
-          {POTION_KINDS.map((kind) => {
-            const info = POTIONS[kind];
-            return (
-              <div key={kind} className="pt-recipe">
-                <PotionBottle kind={kind} color="classic" power={0} size={52} />
-                <div className="pt-recipe-text">
-                  <b>{info.name}</b>
-                  <small>{info.blurb(0)}</small>
-                  <span className="pt-need">
-                    {recipeSwatchIds(info.rule).map((id) => <i key={id} style={{ background: PALETTES[id].swatch }} />)}
-                    <em>{info.recipe}</em>
-                  </span>
-                  <span className="pg-cost"><FluxIcon size={14} /> {brewCost(kind, 0)} to {brewCost(kind, 4)}</span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
       </div>
     </div>
   );
