@@ -9,17 +9,6 @@ import type { PaletteId } from './palettes';
 export type PotionKind = 'heat' | 'everwarm' | 'gift' | 'chameleon' | 'treat' | 'lucky' | 'fireworks' | 'moonlight' | 'golden' | 'time' | 'ashes' | 'chatter';
 export const POTION_KINDS: PotionKind[] = ['heat', 'everwarm', 'gift', 'chameleon', 'treat', 'lucky', 'fireworks', 'moonlight', 'golden', 'time', 'ashes', 'chatter'];
 
-/** Gem colours come in families, and a potion is made from the families of its three gems. */
-export type Family = 'flame' | 'blossom' | 'tide' | 'forest' | 'moon';
-export const FAMILIES: Record<Family, { name: string; ids: PaletteId[] }> = {
-  flame: { name: 'Flame', ids: ['classic', 'lava', 'ember', 'crimson', 'copper', 'mahogany', 'amber', 'citrus', 'gold'] },
-  blossom: { name: 'Blossom', ids: ['rose', 'pink', 'magenta', 'orchid', 'purple', 'violet', 'lavender'] },
-  tide: { name: 'Tide', ids: ['sapphire', 'midnight', 'cobalt', 'blue', 'sky', 'cyan', 'turquoise', 'teal', 'aurora'] },
-  forest: { name: 'Forest', ids: ['forest', 'green', 'emerald', 'jade', 'mint', 'lime'] },
-  moon: { name: 'Moon', ids: ['arctic', 'ice', 'silver', 'star', 'black', 'obsidian'] },
-};
-export const familyOf = (color: string): Family | null => (Object.keys(FAMILIES) as Family[]).find((f) => (FAMILIES[f].ids as string[]).includes(color)) ?? null;
-
 export interface PotionInfo {
   id: PotionKind; name: string; liquid: string; blurb: (power: number) => string;
   /** The one combination of gems that makes it. */
@@ -27,18 +16,18 @@ export interface PotionInfo {
 }
 const HOURS = (p: number) => 12 + 6 * p;
 export const POTIONS: Record<PotionKind, PotionInfo> = {
-  heat: { id: 'heat', name: 'Warmth', liquid: '#FF9B3D', recipe: '2 Flame gems and 1 gem of another family (not Moon)', blurb: (p) => `Raises a fire's heat by ${heatBoost(p)} percent at once. No XP.` },
-  everwarm: { id: 'everwarm', name: 'Everwarm', liquid: '#FFD84D', recipe: '2 Tide gems and 1 gem of another family (not Moon)', blurb: (p) => `The fire cools half as fast for ${HOURS(p)} hours.` },
-  gift: { id: 'gift', name: 'Gift', liquid: '#7BE0A4', recipe: '2 or 3 Forest gems (the third can be any, not Moon)', blurb: (p) => `The next wood fed to a fire gives ${giftMultiplier(p)}× XP.` },
-  chameleon: { id: 'chameleon', name: 'Chameleon', liquid: '#9CC8FF', recipe: '2 gems of one family and 1 Moon gem', blurb: (p) => `Dyes a fire in the colour of your brightest other gem for ${HOURS(p)} hours.` },
-  treat: { id: 'treat', name: 'Treat', liquid: '#FFB6E1', recipe: '2 Blossom gems and 1 gem of another family (not Moon)', blurb: () => 'A sweet for Cinder, who runs over and cheers.' },
-  lucky: { id: 'lucky', name: 'Lucky', liquid: '#B8F27B', recipe: '3 gems from 3 different families', blurb: () => 'The next wood fed to a fire is sure to drop a gem.' },
-  fireworks: { id: 'fireworks', name: 'Fireworks', liquid: '#FF6FB5', recipe: '3 gems of the same colour', blurb: () => 'A burst of sparks over the fire, just for joy. Changes nothing else.' },
-  moonlight: { id: 'moonlight', name: 'Moonlight', liquid: '#C9D6FF', recipe: '2 or 3 Moon gems', blurb: (p) => `The fire glows brighter for ${HOURS(p)} hours.` },
-  golden: { id: 'golden', name: 'Golden flame', liquid: '#FFC93A', recipe: '3 Epic or Legendary gems', blurb: (p) => `Turns the flame gold for ${HOURS(p) * 2} hours.` },
-  time: { id: 'time', name: 'Time', liquid: '#8FD3FF', recipe: '3 Tide gems', blurb: (p) => `Pushes every deadline of the tasks burning in a fire back ${p >= 3 ? 2 : 1} day${p >= 3 ? 's' : ''}.` },
-  ashes: { id: 'ashes', name: 'Phoenix ash', liquid: '#B0A8C8', recipe: '3 Flame gems', blurb: (p) => `Puts ${p >= 3 ? 'the two newest tasks' : 'the newest task'} from the ash of a fire back into the flames.` },
-  chatter: { id: 'chatter', name: 'Chatter', liquid: '#FF9EC4', recipe: '3 Blossom gems', blurb: (p) => `Cinder tells ${4 + p} little stories, one after another.` },
+  heat: { id: 'heat', name: 'Warmth', liquid: '#FF9B3D', recipe: 'Gems worth 4 together', blurb: (p) => `Raises a fire's heat by ${heatBoost(p)} percent at once. No XP.` },
+  everwarm: { id: 'everwarm', name: 'Everwarm', liquid: '#FFD84D', recipe: 'Gems worth 9 together', blurb: (p) => `The fire cools half as fast for ${HOURS(p)} hours.` },
+  gift: { id: 'gift', name: 'Gift', liquid: '#7BE0A4', recipe: 'Gems worth 10 together', blurb: (p) => `The next wood fed to a fire gives ${giftMultiplier(p)}× XP.` },
+  chameleon: { id: 'chameleon', name: 'Chameleon', liquid: '#9CC8FF', recipe: 'Gems worth 8 together', blurb: (p) => `Dyes a fire in the colour of your brightest other gem for ${HOURS(p)} hours.` },
+  treat: { id: 'treat', name: 'Treat', liquid: '#FFB6E1', recipe: 'Gems worth 5 together', blurb: () => 'A sweet for Cinder, who runs over and cheers.' },
+  lucky: { id: 'lucky', name: 'Lucky', liquid: '#B8F27B', recipe: 'Gems worth 11 together', blurb: () => 'The next wood fed to a fire is sure to drop a gem.' },
+  fireworks: { id: 'fireworks', name: 'Fireworks', liquid: '#FF6FB5', recipe: 'Gems worth 3 together', blurb: () => 'A burst of sparks over the fire, just for joy. Changes nothing else.' },
+  moonlight: { id: 'moonlight', name: 'Moonlight', liquid: '#C9D6FF', recipe: 'Gems worth 7 together', blurb: (p) => `The fire glows brighter for ${HOURS(p)} hours.` },
+  golden: { id: 'golden', name: 'Golden flame', liquid: '#FFC93A', recipe: 'Gems worth 14 or 15 together', blurb: (p) => `Turns the flame gold for ${HOURS(p) * 2} hours.` },
+  time: { id: 'time', name: 'Time', liquid: '#8FD3FF', recipe: 'Gems worth 12 together', blurb: (p) => `Pushes every deadline of the tasks burning in a fire back ${p >= 3 ? 2 : 1} day${p >= 3 ? 's' : ''}.` },
+  ashes: { id: 'ashes', name: 'Phoenix ash', liquid: '#B0A8C8', recipe: 'Gems worth 13 together', blurb: (p) => `Puts ${p >= 3 ? 'the two newest tasks' : 'the newest task'} from the ash of a fire back into the flames.` },
+  chatter: { id: 'chatter', name: 'Chatter', liquid: '#FF9EC4', recipe: 'Gems worth 6 together', blurb: (p) => `Cinder tells ${4 + p} little stories, one after another.` },
 };
 
 export interface Potion { id: string; kind: PotionKind; /** The colour of the best gem that went in. */ color: PaletteId; /** 0 (common) to 4 (legendary): how strong. */ power: number }
@@ -62,41 +51,27 @@ export const gemAvailable = (c: Collection, key: string): number => Math.max(0, 
 
 const colorOfKey = (k: string): string => k.split(':')[0];
 
-/**
- * Every three gems make exactly one potion, whatever order they go in. Gem colours belong to five families:
- *  - three gems of the same colour: Fireworks; three Epic or Legendary gems: Golden flame (these come first)
- *  - three of one family: Flame Phoenix ash, Tide Time, Blossom Chatter, Forest Gift, Moon Moonlight
- *  - two of one family and one other: Flame Warmth, Tide Everwarm, Blossom Treat, Forest Gift, Moon Moonlight;
- *    but a Moon gem as the odd one out makes a Chameleon
- *  - three different families: Lucky
- */
+/** What a gem is worth when you add three up: Common 1, Uncommon 2, Rare 3, Epic 4, Legendary 5. */
+export const gemValue = (key: string): number => rarityIndex(key.split(':')[1] as Rarity) + 1;
+
+/** Which potion each total makes. The colours of the gems do not matter, only how rare they are. */
+export const POTION_BY_VALUE: Record<number, PotionKind> = { 3: 'fireworks', 4: 'heat', 5: 'treat', 6: 'chatter', 7: 'moonlight', 8: 'chameleon', 9: 'everwarm', 10: 'gift', 11: 'lucky', 12: 'time', 13: 'ashes', 14: 'golden', 15: 'golden' };
+/** One way to reach each total, for the guide: rarity indexes. */
+export const VALUE_EXAMPLES: Record<number, [number, number, number]> = { 3: [0, 0, 0], 4: [0, 0, 1], 5: [0, 1, 1], 6: [1, 1, 1], 7: [1, 1, 2], 8: [1, 2, 2], 9: [2, 2, 2], 10: [2, 2, 3], 11: [2, 3, 3], 12: [3, 3, 3], 13: [3, 3, 4], 14: [3, 4, 4], 15: [4, 4, 4] };
+
+/** Every three gems make exactly one potion, whatever the order: add up what they are worth. */
 export function potionFor(picks: string[]): PotionKind | null {
   if (picks.length !== BREW_GEMS) return null;
-  const colours = picks.map(colorOfKey);
-  if (new Set(colours).size === 1) return 'fireworks';
-  if (picks.every((k) => rarityIndex(k.split(':')[1] as Rarity) >= 3)) return 'golden';
-  const fams = colours.map((c) => familyOf(c));
-  if (fams.some((f) => !f)) return null;
-  const count = new Map<Family, number>();
-  for (const f of fams) count.set(f as Family, (count.get(f as Family) ?? 0) + 1);
-  if (count.size === 3) return 'lucky';
-  const [fam, n] = [...count.entries()].sort((a, b) => b[1] - a[1])[0];
-  if (n === 3) return ({ flame: 'ashes', tide: 'time', blossom: 'chatter', forest: 'gift', moon: 'moonlight' } as const)[fam];
-  if (fam !== 'moon' && count.has('moon')) return 'chameleon';
-  return ({ flame: 'heat', tide: 'everwarm', blossom: 'treat', forest: 'gift', moon: 'moonlight' } as const)[fam];
+  return POTION_BY_VALUE[picks.reduce((n, k) => n + gemValue(k), 0)] ?? null;
 }
 
-/** What three gems make: the potion, its strength (the best gem) and its colour (for a chameleon, the best gem that is not a Moon gem). Null when they make nothing. */
+/** What three gems make: the potion, its strength (the best gem) and its colour (the colour of the best gem). Null when they make nothing. */
 export function brewResult(picks: string[]): { kind: PotionKind; power: number; color: PaletteId } | null {
   const kind = potionFor(picks);
   if (!kind) return null;
-  let best = -1; let color = ''; let bestOther = -1; let otherColor = '';
-  for (const k of picks) {
-    const i = rarityIndex(k.split(':')[1] as Rarity);
-    if (i > best) { best = i; color = colorOfKey(k); }
-    if (familyOf(colorOfKey(k)) !== 'moon' && i > bestOther) { bestOther = i; otherColor = colorOfKey(k); }
-  }
-  return { kind, power: best, color: (kind === 'chameleon' && otherColor ? otherColor : color) as PaletteId };
+  let best = -1; let color = '';
+  for (const k of picks) { const i = rarityIndex(k.split(':')[1] as Rarity); if (i > best) { best = i; color = colorOfKey(k); } }
+  return { kind, power: best, color: color as PaletteId };
 }
 
 /** Spend the gems and the flux and put a new potion in the rack. With `overcharge` the potion is one step stronger for extra flux. Null when a gem or the flux is missing, or the rack is full. */
@@ -143,10 +118,18 @@ export function coolingElapsed(since: number, at: number, slow?: { from: number;
 /** The colour a fire shows: the potion's dye while it lasts. */
 export const shownColor = (base: PaletteId, tint: FireEffects['tint'], now: number): PaletteId => (tint && now < tint.until ? tint.color : base);
 
-export interface PotionUse { effects: FireEffects; /** New heat in percent, when the potion changes it. */ heat?: number; text: string; cheer?: boolean; burst?: boolean; /** Cinder chats this many times. */ chat?: number }
+export interface PotionUse {
+  /** The potion matched the fire's colour and was one step stronger. */
+  match?: boolean; effects: FireEffects; /** New heat in percent, when the potion changes it. */ heat?: number; text: string; cheer?: boolean; burst?: boolean; /** Cinder chats this many times. */ chat?: number }
 
 /** What a potion does to a fire. `heat` is the fire's heat right now, `max` the most it can hold. */
-export function usePotion(p: Potion, fx: FireEffects, heat: number, max: number, now: number): PotionUse {
+export function usePotion(potion: Potion, fx: FireEffects, heat: number, max: number, now: number, fireColor?: string): PotionUse {
+  const match = !!fireColor && fireColor === potion.color && potion.power < 4;
+  const r = applyPotion(match ? { ...potion, power: potion.power + 1 } : potion, fx, heat, max, now);
+  return match ? { ...r, match } : r;
+}
+
+function applyPotion(p: Potion, fx: FireEffects, heat: number, max: number, now: number): PotionUse {
   const hour = 3_600_000;
   switch (p.kind) {
     case 'heat': { const to = Math.min(max, heat + heatBoost(p.power)); return { effects: fx, heat: to, text: `+${Math.round(to - heat)}% heat` }; }

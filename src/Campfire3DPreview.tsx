@@ -550,18 +550,19 @@ export default function Campfire3DPreview() {
     if (!fire || !potion) return;
     if (fire.frozen) { play('error'); setToast({ key: Date.now(), text: 'This fire is frozen. Unfreeze it first.' }); return; }
     const at = Date.now();
-    const u = usePotion(potion, { slow: fire.slow, gift: fire.gift, tint: fire.tint }, fire.pct, MAX_HEAT, at);
+    const u = usePotion(potion, { slow: fire.slow, gift: fire.gift, tint: fire.tint }, fire.pct, MAX_HEAT, at, fire.color);
     let extra: Partial<Fire> = {};
     let text = u.text;
+    const pw = u.match ? potion.power + 1 : potion.power;
     if (potion.kind === 'time') {
-      const days = potion.power >= 3 ? 2 : 1;
+      const days = pw >= 3 ? 2 : 1;
       const r = postpone(fire.burning, days, addDays);
       if (!r.moved) { play('error'); setToast({ key: at, text: 'No deadlines are burning in this fire.' }); return; }
       extra = { burning: r.list };
       text = `${r.moved} deadline${r.moved === 1 ? '' : 's'} pushed back ${days} day${days === 1 ? '' : 's'}`;
     }
     if (potion.kind === 'ashes') {
-      const n = potion.power >= 3 ? 2 : 1;
+      const n = pw >= 3 ? 2 : 1;
       const picked = newestFirst(fire.ash ?? []).slice(0, n);
       if (!picked.length) { play('error'); setToast({ key: at, text: 'There is no ash in this fire.' }); return; }
       let burning = fire.burning; let ash = fire.ash;
@@ -579,7 +580,7 @@ export default function Campfire3DPreview() {
       for (let i = 0; i < u.chat; i++) window.setTimeout(() => speak(tales[Math.floor(Math.random() * tales.length)]), 400 + i * 5500);
     }
     if (u.cheer) { worldRef.current?.cheerCompanion(fireId); speak('Yum! Is that for me? Thank you!'); }
-    setToast({ key: at, text: `${POTIONS[potion.kind].name}: ${text}` });
+    setToast({ key: at, text: `${POTIONS[potion.kind].name}: ${text}${u.match ? ' · colour match, +1 strength' : ''}` });
   };
   const potionOnRef = useRef(potionOn);
   potionOnRef.current = potionOn;

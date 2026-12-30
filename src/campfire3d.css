@@ -978,7 +978,8 @@ button.c3-line { padding: 0; min-height: 28px; margin: 0; }
 .pg-group { display: grid; gap: 8px; margin-bottom: 14px; }
 .pg-group h4 { margin: 0; font: 800 14px/1.2 var(--font); }
 .pg-group h4 small { font: 600 12px/1 var(--font); opacity: .7; margin-left: 4px; }
-.pg-combo { display: flex; gap: 4px; margin-top: 6px; }
+.pg-combo { display: flex; align-items: center; gap: 4px; margin-top: 6px; }
+.pg-sum { font: 800 13px/1 var(--font); font-style: normal; margin-left: 4px; color: #BDB2FF; }
 .pg-slot { width: 26px; height: 26px; border-radius: 9px; display: grid; place-items: center; font: 800 12px/1 var(--font); font-style: normal; color: #1F1A5C; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .55); }
 .pg-slot.any { color: #fff; border: 1.5px dashed rgba(255, 255, 255, .5); box-shadow: none; }
 .pg-need { display: block; margin-top: 4px; font: 600 12px/1.3 var(--font); opacity: .85; }

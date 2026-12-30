@@ -1,61 +1,50 @@
 import { describe, expect, it } from 'vitest';
 import { emptyCollection } from './collection';
-import { PALETTE_IDS } from './palettes';
-import { brew, brewResult, potionFor, familyOf, coolingElapsed, shownColor, usePotion, MAX_POTIONS, OVERCHARGE_FLUX, brewCost, type Potion } from './potions';
+import { POTION_BY_VALUE, POTION_KINDS, VALUE_EXAMPLES, brew, brewResult, potionFor, coolingElapsed, shownColor, usePotion, MAX_POTIONS, OVERCHARGE_FLUX, brewCost, type Potion } from './potions';
 
 const col = (gems: Record<string, number>, flux = 99) => ({ ...emptyCollection(), gems, flux });
 const H = 3_600_000;
 
 describe('combinations', () => {
   const make = (...picks: string[]) => potionFor(picks);
-  it('sorts gem colours into families', () => {
-    expect(familyOf('lava')).toBe('flame');
-    expect(familyOf('sky')).toBe('tide');
-    expect(familyOf('mint')).toBe('forest');
-    expect(familyOf('silver')).toBe('moon');
-    expect(PALETTE_IDS.every((c) => familyOf(c))).toBe(true);
+  it('what three gems are worth is what makes the potion, whatever the colours', () => {
+    expect(make('lava:common', 'lava:common', 'lava:common')).toBe('fireworks');
+    expect(make('lava:common', 'sky:common', 'pink:common')).toBe('fireworks');
+    expect(make('lava:common', 'lava:common', 'sky:uncommon')).toBe('heat');
+    expect(make('lava:uncommon', 'sky:uncommon', 'pink:uncommon')).toBe('chatter');
+    expect(make('lava:rare', 'sky:rare', 'pink:rare')).toBe('everwarm');
+    expect(make('lava:epic', 'sky:epic', 'pink:epic')).toBe('time');
+    expect(make('lava:legendary', 'sky:epic', 'pink:epic')).toBe('ashes');
+    expect(make('lava:legendary', 'sky:legendary', 'pink:epic')).toBe('golden');
+    expect(make('lava:legendary', 'sky:legendary', 'pink:legendary')).toBe('golden');
   });
-  it('three of a family make its strong potion', () => {
-    expect(make('lava:common', 'gold:common', 'ember:rare')).toBe('ashes');
-    expect(make('sky:common', 'blue:common', 'teal:common')).toBe('time');
-    expect(make('pink:common', 'rose:common', 'purple:common')).toBe('chatter');
-    expect(make('mint:common', 'green:common', 'lime:common')).toBe('gift');
-    expect(make('silver:common', 'black:common', 'ice:common')).toBe('moonlight');
-  });
-  it('two of a family and one other make its basic potion', () => {
-    expect(make('lava:common', 'gold:rare', 'sky:common')).toBe('heat');
-    expect(make('sky:common', 'blue:common', 'lava:common')).toBe('everwarm');
-    expect(make('pink:common', 'rose:common', 'mint:common')).toBe('treat');
-    expect(make('mint:common', 'green:common', 'lava:common')).toBe('gift');
-    expect(make('silver:common', 'black:common', 'lava:common')).toBe('moonlight');
-  });
-  it('a Moon gem as the odd one out makes a chameleon', () => {
-    expect(make('lava:common', 'gold:common', 'silver:common')).toBe('chameleon');
-    expect(make('sky:common', 'blue:common', 'silver:common')).toBe('chameleon');
-  });
-  it('three different families make Lucky, in any order', () => {
-    expect(make('lava:common', 'sky:common', 'mint:common')).toBe('lucky');
-    expect(make('silver:common', 'pink:common', 'lava:common')).toBe('lucky');
-  });
-  it('the same colour three times is Fireworks, three Epic or better is Golden flame, and they come first', () => {
-    expect(make('lava:common', 'lava:rare', 'lava:epic')).toBe('fireworks');
-    expect(make('lava:epic', 'sky:legendary', 'pink:epic')).toBe('golden');
-    expect(make('lava:epic', 'lava:legendary', 'lava:epic')).toBe('fireworks');
-    expect(make('lava:epic', 'sky:legendary', 'pink:rare')).toBe('lucky');
-  });
-  it('every set of three gems makes exactly one potion, whatever the order', () => {
-    const colours = ['lava', 'gold', 'sky', 'blue', 'pink', 'rose', 'mint', 'green', 'silver', 'black'];
-    for (const a of colours) for (const b of colours) for (const c of colours) {
-      const x = potionFor([`${a}:common`, `${b}:common`, `${c}:common`]);
+  it('the order does not matter and every set of three makes a potion', () => {
+    const rs = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
+    for (const a of rs) for (const b of rs) for (const c of rs) {
+      const x = potionFor([`lava:${a}`, `sky:${b}`, `mint:${c}`]);
       expect(x).not.toBeNull();
-      expect(potionFor([`${c}:common`, `${a}:common`, `${b}:common`])).toBe(x);
-      expect(potionFor([`${b}:common`, `${c}:common`, `${a}:common`])).toBe(x);
+      expect(potionFor([`mint:${c}`, `lava:${a}`, `sky:${b}`])).toBe(x);
     }
   });
-  it('takes the power of the best gem; a chameleon takes the best non-moon colour', () => {
-    expect(brewResult(['lava:common', 'mint:epic', 'sky:rare'])).toEqual({ kind: 'lucky', power: 3, color: 'mint' });
-    expect(brewResult(['silver:legendary', 'lava:rare', 'gold:common'])).toEqual({ kind: 'chameleon', power: 4, color: 'lava' });
+  it('every potion can be made, and the guide examples really make it', () => {
+    expect(new Set(Object.values(POTION_BY_VALUE))).toEqual(new Set(POTION_KINDS));
+    const rs = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
+    for (const [v, kind] of Object.entries(POTION_BY_VALUE)) {
+      if (!VALUE_EXAMPLES[Number(v)]) continue;
+      expect(potionFor(VALUE_EXAMPLES[Number(v)].map((r) => `lava:${rs[r]}`))).toBe(kind);
+    }
+  });
+  it('takes the power and colour of the best gem', () => {
+    expect(brewResult(['lava:common', 'mint:epic', 'sky:rare'])).toEqual({ kind: 'chameleon', power: 3, color: 'mint' });
     expect(brewResult(['lava:common', 'sky:common'])).toBeNull();
+  });
+  it('a potion of the fire\'s own colour is one step stronger', () => {
+    const p: Potion = { id: 'a', kind: 'moonlight', color: 'lava', power: 1 };
+    expect(usePotion(p, {}, 0, 300, 0, 'sky').effects.glow).toBe(18 * H);
+    const on = usePotion(p, {}, 0, 300, 0, 'lava');
+    expect(on.effects.glow).toBe(24 * H);
+    expect(on.match).toBe(true);
+    expect(usePotion({ ...p, power: 4 }, {}, 0, 300, 0, 'lava').match).toBeUndefined();
   });
   it('golden flame dyes gold, moonlight glows, lucky is a flag', () => {
     expect(usePotion({ id: 'a', kind: 'golden', color: 'sky', power: 3 }, {}, 0, 300, 0).effects.tint).toEqual({ color: 'gold', until: 60 * H });
@@ -66,9 +55,9 @@ describe('combinations', () => {
 });
 
 describe('brewing', () => {
-  const heat = ['lava:common', 'lava:common', 'sky:common'];
+  const heat = ['lava:common', 'lava:common', 'sky:uncommon'];
   it('spends the gems and fills the rack', () => {
-    const c = col({ 'lava:common': 2, 'sky:common': 1 });
+    const c = col({ 'lava:common': 2, 'sky:uncommon': 1 });
     const r = brew(c, 'heat', heat, 'p1')!;
     expect(r.collection.spent['lava:common']).toBe(2);
     expect(r.collection.potions).toHaveLength(1);
@@ -76,10 +65,10 @@ describe('brewing', () => {
     expect(brew(r.collection, 'heat', heat, 'p2')).toBeNull();
   });
   it('refuses when a gem is missing, the gems do not fit, or the rack is full', () => {
-    expect(brew(col({ 'lava:common': 1, 'sky:common': 1 }), 'heat', heat, 'x')).toBeNull();
+    expect(brew(col({ 'lava:common': 1, 'sky:uncommon': 1 }), 'heat', heat, 'x')).toBeNull();
     expect(brew(col({ 'sky:common': 3 }), 'heat', ['sky:common', 'sky:common', 'sky:common'], 'x')).toBeNull();
     const potions = Array.from({ length: MAX_POTIONS }, (_, i) => ({ id: `${i}`, kind: 'heat', color: 'sky', power: 0 })) as Potion[];
-    expect(brew({ ...col({ 'lava:common': 2, 'sky:common': 1 }), potions }, 'heat', heat, 'x')).toBeNull();
+    expect(brew({ ...col({ 'lava:common': 2, 'sky:uncommon': 1 }), potions }, 'heat', heat, 'x')).toBeNull();
   });
 });
 
@@ -112,23 +101,25 @@ describe('effects', () => {
 });
 
 describe('flux', () => {
-  const lava3 = ['lava:common', 'lava:common', 'sky:common'];
+  const picks = ['lava:common', 'lava:common', 'sky:uncommon'];
+  const gems = { 'lava:common': 2, 'sky:uncommon': 1 };
   it('brewing burns flux, more for stronger potions', () => {
     expect(brewCost('heat', 0)).toBeLessThan(brewCost('heat', 3));
     expect(brewCost('golden', 0)).toBeGreaterThan(brewCost('heat', 0));
-    const r = brew(col({ 'lava:common': 2, 'sky:common': 1 }, 10), 'heat', lava3, 'p')!;
-    expect(r.collection.flux).toBe(10 - brewCost('heat', 0));
+    const r = brew(col(gems, 10), 'heat', picks, 'p')!;
+    expect(r.collection.flux).toBe(10 - brewCost('heat', 1));
   });
   it('will not brew without enough flux', () => {
-    expect(brew(col({ 'lava:common': 2, 'sky:common': 1 }, brewCost('heat', 0) - 1), 'heat', lava3, 'p')).toBeNull();
+    expect(brew(col(gems, brewCost('heat', 1) - 1), 'heat', picks, 'p')).toBeNull();
   });
-  it('overcharging makes it one step stronger for extra flux', () => {
-    const c = col({ 'lava:common': 2, 'sky:common': 1 }, 20);
-    const plain = brew(c, 'heat', lava3, 'a')!, over = brew(c, 'heat', lava3, 'b', true)!;
+  it('overcharging makes it one step stronger for extra flux, up to the top', () => {
+    const c = col(gems, 20);
+    const plain = brew(c, 'heat', picks, 'a')!, over = brew(c, 'heat', picks, 'b', true)!;
     expect(over.potion.power).toBe(plain.potion.power + 1);
     expect(plain.collection.flux - over.collection.flux).toBe(OVERCHARGE_FLUX);
-    const max = brew(col({ 'lava:legendary': 1, 'lava:rare': 1, 'sky:rare': 1 }, 99), 'heat', ['lava:legendary', 'lava:rare', 'sky:rare'], 'm', true)!;
+    const top = ['lava:legendary', 'sky:legendary', 'pink:epic'];
+    const max = brew(col({ 'lava:legendary': 1, 'sky:legendary': 1, 'pink:epic': 1 }, 99), 'golden', top, 'm', true)!;
     expect(max.potion.power).toBe(4);
-    expect(max.collection.flux).toBe(99 - brewCost('heat', 4));
+    expect(max.collection.flux).toBe(99 - brewCost('golden', 4));
   });
 });
