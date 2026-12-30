@@ -227,7 +227,7 @@ export default function Campfire3DPreview() {
   const popEl = useRef<HTMLDivElement>(null);
   const popId = useRef<string | null>(null);
   popId.current = pop?.id ?? null;
-  const shown = useMemo<Live[]>(() => fires.map((f) => {
+  const shown = useMemo<Live[]>(() => fires.filter((f) => !f.archivedAt).map((f) => {
     const at = f.frozenAt ?? now;
     const pct = Math.max(0, f.percent - (f.rate * coolingElapsed(f.since, at, f.slow)) / DAY);
     const coldMs0 = pct <= 0 ? coldForMs(f.percent, f.rate, f.since, at) : 0;
@@ -701,11 +701,27 @@ export default function Campfire3DPreview() {
     const at = Date.now();
     setFires((all) => all.map((f) => {
       if (ids !== 'all' && !ids.includes(f.area.id)) return f;
+      if (f.archivedAt) return f;
       if (on) return f.frozenAt === undefined ? { ...f, frozenAt: at } : f;
       return f.frozenAt === undefined ? f : { ...f, since: f.since + (at - f.frozenAt), frozenAt: undefined };
     }));
     play(on ? 'heat0' : 'ignite');
     setToast({ key: Date.now(), text: on ? (ids === 'all' ? 'All fires frozen. Nothing changes until you unfreeze them.' : 'Fire frozen. Nothing changes until you unfreeze it.') : (ids === 'all' ? 'All fires unfrozen' : 'Fire unfrozen. It carries on where it stopped.') });
+  };
+  // Archiving hides a fire from the map and freezes it with everything it had; restoring puts it back where it was.
+  const archive = (id: string) => {
+    const at = Date.now();
+    setFires((all) => all.map((f) => (f.area.id === id ? { ...f, archivedAt: at, frozenAt: f.frozenAt ?? at, focus: undefined } : f)));
+    setSel((cur) => (cur === id ? null : cur));
+    setPanel(null); setMenu(null);
+    play('heat0');
+    setToast({ key: at, text: 'Archived. You can bring it back from Options.' });
+  };
+  const restore = (id: string) => {
+    const at = Date.now();
+    setFires((all) => all.map((f) => (f.area.id === id ? { ...f, archivedAt: undefined, frozenAt: undefined, since: f.frozenAt === undefined ? f.since : f.since + (at - f.frozenAt) } : f)));
+    play('ignite');
+    setToast({ key: at, text: 'Back on the map' });
   };
   const patch = (change: Partial<Fire>) => { if (chosen) setFires((all) => all.map((f) => (f.area.id === chosen.area.id ? { ...f, ...change } : f))); };
   const [confirmReset, setConfirmReset] = useState(false);
@@ -768,7 +784,7 @@ export default function Campfire3DPreview() {
   // can drag it to where you want it.
   const [placingId, setPlacingId] = useState<string | null>(null);
   const addFire = () => {
-    if (fires.length >= MAX_FIRES) return;
+    if (shown.length >= MAX_FIRES) return;
     const aim = worldRef.current?.groundPointAtView() ?? { x: 0, z: 0 };
     const free = (x: number, z: number) => fires.every((f) => Math.hypot(x - (f.pos?.x ?? 0), z - (f.pos?.z ?? 0)) >= 3.4);
     let pos = { x: aim.x, z: aim.z };
@@ -879,7 +895,7 @@ export default function Campfire3DPreview() {
         <button type="button" className="c3-round" aria-label="Change the view" onClick={nextView}>
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" /><circle cx="12" cy="12" r="3" fill="currentColor" /></svg>
         </button>
-        <button type="button" className="c3-round" aria-label="Add an area" disabled={fires.length >= MAX_FIRES} onClick={addFire}>
+        <button type="button" className="c3-round" aria-label="Add an area" disabled={shown.length >= MAX_FIRES} onClick={addFire}>
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" fill="none" /></svg>
         </button>
         <button type="button" className={`c3-round${moving ? ' on' : ''}`} aria-label="Move fires" aria-pressed={moving} onClick={() => { setMoving((m) => !m); setPanel(null); setHint(false); }}>
@@ -1047,6 +1063,7 @@ export default function Campfire3DPreview() {
               ))}
               <button type="button" className="chip" disabled={chosen.pct <= 0} onClick={() => setHeat(0)}>Put it out</button>
               <button type="button" className="chip ice" onClick={() => { setFrozen([chosen.area.id], true); setPanel(null); }}>Freeze this fire</button>
+              <button type="button" className="chip" onClick={() => archive(chosen.area.id)}>Archive this fire</button>
             </div>
             <label className="c3-range"><span>Set the heat: <b>{Math.round(chosen.pct)}%</b></span>
               <input type="range" min={0} max={MAX_HEAT} value={Math.round(chosen.pct)} onChange={(e) => setHeat(+e.target.value)} />
@@ -1068,6 +1085,18 @@ export default function Campfire3DPreview() {
               {fires.length === 0 && <button type="button" className="c3-pill" onClick={loadSample}>Load example fires</button>}
               <button type="button" className="c3-pill danger" disabled={fires.length === 0 && events.length === 0} onClick={() => setConfirmReset(true)}>Erase everything</button>
             </div>
+            {fires.some((f) => f.archivedAt) && (
+              <div className="c3-archive">
+                <b>Archive</b>
+                {fires.filter((f) => f.archivedAt).map((f) => (
+                  <div key={f.area.id} className="c3-arch-row">
+                    <span>{f.area.name || 'Unnamed fire'}</span>
+                    <button type="button" className="c3-pill" onClick={() => restore(f.area.id)}>Bring back</button>
+                    <button type="button" className="c3-pill danger" onClick={() => setConfirmDel(f.area.id)}>Delete</button>
+                  </div>
+                ))}
+              </div>
+            )}
             <div className="c3-switches" aria-label="Sky and sounds">
               <button type="button" role="switch" aria-checked={atmo.sky} className={`c3-pill${atmo.sky ? ' on' : ''}`} onClick={() => patchAtmo({ sky: !atmo.sky })}>Day and night</button>
               <button type="button" role="switch" aria-checked={atmo.sounds} className={`c3-pill${atmo.sounds ? ' on' : ''}`} onClick={() => { unlockAudio(); patchAtmo({ sounds: !atmo.sounds }); }}>Nature sounds</button>
@@ -1312,6 +1341,7 @@ export default function Campfire3DPreview() {
         <>
           <div className="c3-menu-scrim" onPointerDown={() => setMenu(null)} />
           <div className="c3-menu" style={{ left: Math.max(70, Math.min(menu.x, (stageRef.current?.clientWidth ?? 390) - 70)), top: Math.max(120, menu.y - 20) }}>
+            <button type="button" className="c3-menu-item" onClick={() => archive(menu.id)}>Archive this fire</button>
             <button type="button" className="c3-menu-item" onClick={() => { setConfirmDel(menu.id); setMenu(null); }}>Delete this fire</button>
           </div>
         </>

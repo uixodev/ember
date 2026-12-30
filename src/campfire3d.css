@@ -993,3 +993,7 @@ button.c3-line { padding: 0; min-height: 28px; margin: 0; }
 .c3-prio.gold.on { background: #8A6A12; }
 .c3-prio.silver.on { background: #5E6F82; }
 .c3-prio.bronze.on { background: #7A4318; }
+.c3-archive { display: grid; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--glass-line); }
+.c3-archive > b { font: 800 14px/1 var(--font); }
+.c3-arch-row { display: flex; align-items: center; gap: 8px; }
+.c3-arch-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 14px/1.2 var(--font); }

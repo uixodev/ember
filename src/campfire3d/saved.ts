@@ -28,6 +28,8 @@ export interface Fire {
   customRate?: boolean;
   /** When the fire was frozen. While set, its heat, XP and neglect clock stand still. */
   frozenAt?: number;
+  /** When the fire was archived: hidden from the map, frozen, kept with everything it had. */
+  archivedAt?: number;
   size: Size;
   color: PaletteId;
   style: FireStyle;
@@ -82,6 +84,7 @@ function fireFrom(raw: unknown): Fire | null {
     percent, xp: Math.round(num(r.xp, 0, 1e12, typeof r.rank === 'number' ? xpToReach(Math.max(1, Math.min(1e5, Math.round(r.rank)))) : -1)), since: num(r.since, 0, 8.64e15, Date.now()), rate: r.customRate === true ? num(r.rate, 1, 2000, SIZE_RATE[size]) : SIZE_RATE[size], customRate: r.customRate === true ? true : undefined, frozenAt: typeof r.frozenAt === 'number' && r.frozenAt > 0 ? num(r.frozenAt, 0, 8.64e15, 0) : undefined,
     size, color, style, creature,
     main: r.main === true ? true : undefined,
+    archivedAt: typeof r.archivedAt === 'number' && r.archivedAt > 0 ? num(r.archivedAt, 0, 8.64e15, 0) : undefined,
     focus: r.focus === 'silver' || r.focus === 'bronze' ? r.focus : r.focus === true || r.focus === 'gold' ? 'gold' : undefined,
     ...effectsFrom(r),
     burning: burningFrom(r.burning),
