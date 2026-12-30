@@ -1703,6 +1703,8 @@ export class CampfireWorld {
   }
 
   private occlusionIds = new Set<string>();
+  private creatureTop = new Map<string, number>();
+  private capSmooth = new Map<string, number>();
   private covered = new Map<string, boolean>();
   private labelFrame = 0;
 
@@ -1732,7 +1734,17 @@ export class CampfireWorld {
       v.project(this.camera);
       const wanted = this.showAll || this.selected === f.id || this.hover === f.id;
       const top = new THREE.Vector3(f.pos.x, (2.05 + (f.tier >= 7 ? 0.55 : 0)) * f.scale, f.pos.z).project(this.camera);
-      const cap = new THREE.Vector3(f.pos.x, (2.05 + (f.tier >= 7 ? 0.55 : 0) + 0.75) * f.scale, f.pos.z);
+      let capY = (2.05 + (f.tier >= 7 ? 0.55 : 0) + 0.75) * f.scale;
+      // a creature standing on the flames reaches higher: float the label over its head, not through it
+      if (f.creature && f.creatureShown > 0.05 && f.spec.logs?.length) {
+        if (this.labelFrame % 3 === 0 || !this.creatureTop.has(f.id)) this.creatureTop.set(f.id, new THREE.Box3().setFromObject(f.creature.obj.group).max.y + 0.3 * f.scale);
+        const top = this.creatureTop.get(f.id) ?? 0;
+        const prev = this.capSmooth.get(f.id) ?? top;
+        const sm = prev + (Math.max(capY, top) - prev) * 0.25;
+        this.capSmooth.set(f.id, sm);
+        capY = Math.max(capY, sm);
+      } else this.capSmooth.delete(f.id);
+      const cap = new THREE.Vector3(f.pos.x, capY, f.pos.z);
       let covered = false;
       if (this.occlusionIds.has(f.id)) {
         if (this.labelFrame % 4 === 0 || !this.covered.has(f.id)) this.covered.set(f.id, this.isCovered(cap));
