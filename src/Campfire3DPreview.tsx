@@ -1116,16 +1116,7 @@ export default function Campfire3DPreview() {
             </div>
 
             <div className="op-group">
-              <h3 className="op-title">Companion</h3>
-              <div className="op-row">
-                <label className="op-label" htmlFor="c3-pet">Who runs to your fires</label>
-                <select id="c3-pet" className="c3-select" value={atmo.pet} onChange={(e) => patchAtmo({ pet: e.target.value as Atmo['pet'] })}>
-                  <option value="none">None</option>
-                  <option value="cinder">{PET_NAMES.cinder}</option>
-                  {CREATURE_IDS.map((c) => <option key={c} value={c}>{CREATURE_NAMES[c]}</option>)}
-                </select>
-              </div>
-              <p className="op-note">It runs to a fire you feed and keeps the cold ones company.</p>
+              <h3 className="op-title">Creatures</h3>
               <div className="op-row op-wrap" role="radiogroup" aria-label="Creatures of gloom">
                 <span className="op-label">Gloom creatures wreck a cold fire after<small>Never means a cold fire is only sad</small></span>
                 <div className="op-chips">
