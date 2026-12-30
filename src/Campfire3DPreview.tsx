@@ -21,7 +21,8 @@ import { ThoughtsSheet } from './campfire3d/ThoughtsSheet';
 import { addAsh, addBurning, finishBurning, newestFirst, postpone, relightAsh } from './campfire3d/burning';
 import { BurningPanel, WoodPic } from './campfire3d/BurningPanel';
 import { setMusic } from './music';
-import { PotionBottle, PotionsScreen } from './campfire3d/PotionsScreen';
+import { PotionBottle } from './campfire3d/PotionBottle';
+import { PotionGuide } from './campfire3d/PotionGuide';
 import { POTIONS, brew, coolingElapsed, removePotion, shownColor, usePotion, type PotionKind } from './campfire3d/potions';
 import { Gem } from './campfire3d/Gem';
 import { RARITIES, addGem, emptyCollection, recordFeed, rollGems, fuse, FUSE, fuseBlock, type Rarity, type Collection, type GemDrop } from './campfire3d/collection';
@@ -1276,9 +1277,9 @@ export default function Campfire3DPreview() {
           onClose={() => setTasksOpen(false)}
         />
       )}
-      {potionsOpen && <PotionsScreen collection={collection} onBrew={doBrew} onClose={() => setPotionsOpen(false)} />}
+      {potionsOpen && <PotionGuide onOpenGems={() => { setPotionsOpen(false); setCollectOpen(true); }} onClose={() => setPotionsOpen(false)} />}
       {flask && (() => { const p = collection.potions.find((x) => x.id === flask.id); return p ? <div className="c3-flask-ghost" style={{ transform: `translate(${flask.x - 30}px, ${flask.y - 58}px) scale(1.5)` }}><PotionBottle kind={p.kind} color={p.color} power={p.power} size={60} /></div> : null; })()}
-      {collectOpen && <CollectionScreen collection={collection} onGround={ground.length} onFuse={doFuse} onClose={() => setCollectOpen(false)} />}
+      {collectOpen && <CollectionScreen collection={collection} onGround={ground.length} onFuse={doFuse} onBrew={doBrew} onClose={() => setCollectOpen(false)} />}
       {logOpen && (
         <SparkLog
           events={events} now={now}

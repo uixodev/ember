@@ -1,16 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
+import { Cauldron } from './Cauldron';
+import { FluxIcon } from './FluxIcon';
 import { Gem } from './Gem';
 import { FUSE, FUSE_COUNT, RARITIES, availableGems, bestRarity, distinctGemColors, gemCount, gemsOfColor, type Collection, type Rarity } from './collection';
+import { MAX_POTIONS, type PotionKind } from './potions';
 import { PALETTE_IDS, PALETTES, type PaletteId } from './palettes';
 
 /** The gems you have collected: one slot for each fire colour. Tap a slot to see how many of each kind. */
-export function CollectionScreen({ collection, onGround = 0, onFuse, onClose }: {
+export function CollectionScreen({ collection, onGround = 0, onFuse, onBrew, onClose }: {
   collection: Collection;
   /** Gems lying on the ground that you have not picked up yet. */
   onGround?: number;
   onFuse: (color: string, rarity: Rarity) => void;
+  onBrew: (kind: PotionKind, picks: string[], overcharge: boolean) => void;
   onClose: () => void;
 }) {
+  const [tab, setTab] = useState<'gems' | 'brew'>('gems');
   const [color, setColor] = useState<PaletteId | null>(null);
   /** The gem picked up by a tap, waiting for a partner. */
   const [picked, setPicked] = useState<{ rarity: Rarity; i: number } | null>(null);
@@ -32,11 +37,17 @@ export function CollectionScreen({ collection, onGround = 0, onFuse, onClose }: 
       <header className="cl-head">
         <div>
           <h2>Gems</h2>
-          <p>{totalGems - Object.values(collection.spent).reduce((a, b) => a + b, 0)} gems · {distinctGemColors(collection)} of {PALETTE_IDS.length} colours</p>
+          <p>{totalGems - Object.values(collection.spent).reduce((a, b) => a + b, 0)} gems · {distinctGemColors(collection)} of {PALETTE_IDS.length} colours · <b className="cl-flux"><FluxIcon size={15} /> {collection.flux}</b> · {collection.potions.length}/{MAX_POTIONS} potions</p>
         </div>
         <button type="button" className="c3-x cl-x" aria-label="Close the gems" onClick={onClose}>×</button>
       </header>
 
+      <div className="cl-tabs" role="tablist">
+        <button type="button" role="tab" aria-selected={tab === 'gems'} className={tab === 'gems' ? 'on' : ''} onClick={() => setTab('gems')}>Gems</button>
+        <button type="button" role="tab" aria-selected={tab === 'brew'} className={tab === 'brew' ? 'on' : ''} onClick={() => setTab('brew')}>Brew potions</button>
+      </div>
+
+      {tab === 'brew' ? <div className="cl-body"><Cauldron collection={collection} onBrew={onBrew} /></div> : (
       <div className="cl-body">
         <p className="cl-note">
           Wood drops common gems in the colour of its fire, sometimes two or three. Open a colour and drag one gem onto another of the same kind: they fuse into one of the next rarity.
@@ -110,6 +121,7 @@ export function CollectionScreen({ collection, onGround = 0, onFuse, onClose }: 
         )}
         {drag && color && <div className="cl-ghost" style={{ transform: `translate(${drag.x - 24}px, ${drag.y - 24}px)` }}><Gem color={color} rarity={drag.rarity} size={48} /></div>}
       </div>
+      )}
     </div>
   );
 }
