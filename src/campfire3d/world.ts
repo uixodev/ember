@@ -1804,6 +1804,8 @@ export class CampfireWorld {
         this.capSmooth.set(f.id, sm);
         capY = Math.max(capY, sm);
       } else this.capSmooth.delete(f.id);
+      // a crowned fire: keep the label above the crown, not through it
+      if (f.spec.focus && f.focusTop) capY = Math.max(capY, f.focusTop + 0.85 * f.scale);
       const cap = new THREE.Vector3(f.pos.x, capY, f.pos.z);
       let covered = false;
       if (this.occlusionIds.has(f.id)) {
