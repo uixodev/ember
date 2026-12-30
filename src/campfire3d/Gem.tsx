@@ -76,7 +76,9 @@ export function Gem({ color, rarity, size = 40, dim = false }: { color: string; 
       </defs>
       {(rarity === 'epic' || rarity === 'legendary') && !dim && <circle cx="16" cy="17" r="15" fill={base} opacity=".28" />}
       <g transform={`translate(16 17) scale(${SCALE[rarity]}) translate(-16 -17)`}>
-        {(rarity === 'epic' || rarity === 'legendary') && <path d={settingPath} fill="none" stroke={gold} strokeWidth="2.600" strokeLinejoin="round" />}
+        {rarity === 'epic' && <path d={settingPath} fill="none" stroke={gold} strokeWidth="2.600" strokeLinejoin="round" />}
+        {rarity === 'rare' && !dim && <path d={settingPath} fill="none" stroke={shade(base, 0.6)} strokeWidth="1" strokeLinejoin="round" opacity=".85" />}
+        {rarity === 'legendary' && !dim && <path d={settingPath} fill="none" stroke={`url(#${id})`} strokeWidth="2.200" strokeLinejoin="round" opacity=".9" />}
         <path d={outlinePath} fill={f(base)} />
         {rough && !dim && (
           <>
@@ -94,19 +96,19 @@ export function Gem({ color, rarity, size = 40, dim = false }: { color: string; 
             <rect x="-4" y="6" width="5" height="30" fill="#fff" opacity=".5" transform="rotate(35 16 16) translate(10 0)">
               <animateTransform attributeName="transform" type="translate" additive="sum" values="0 0;20 0;0 0" dur="4.200s" repeatCount="indefinite" />
             </rect>
+            {rarity === 'rare' && <path d="M16 11.500l1.200 4.300 4.300 1.200-4.300 1.200L16 22.500l-1.200-4.300-4.300-1.200 4.300-1.200Z" fill="#fff" opacity=".85" />}
             {(rarity === 'epic' || rarity === 'legendary') && <circle cx="16" cy="17" r="6.500" fill={`url(#${id}h)`} />}
             {rarity === 'legendary' && <rect x="0" y="0" width="32" height="32" fill={`url(#${id})`} opacity=".3" />}
           </g>
         )}
-        <path d={outlinePath} fill="none" stroke={rarity === 'legendary' && !dim ? `url(#${id})` : edge} strokeWidth={rarity === 'legendary' ? 1.9 : rough ? 0.9 : 1.2} strokeLinejoin="round" opacity={rough ? 0.8 : 1} />
-        {(rarity === 'epic' || rarity === 'legendary') && claws.map((c, i) => <circle key={i} cx={16 + c[0] * 13 * 1.13} cy={17 - c[1] * 13 * 1.13} r="1.500" fill={gold} stroke={dim ? '#3B3590' : '#fff'} strokeWidth=".5" />)}
+        {rarity === 'legendary' && !dim && [0, 1, 2, 3, 4].map((k) => (
+          <circle key={k} r={1.9 - k * 0.3} fill={['#fff', '#FFE3F2', '#D9C6FF', '#A9DCFF', '#B4F5E4'][k]} opacity={1 - k * 0.17}>
+            <animateMotion dur="3.200s" begin={`${-k * 0.07}s`} repeatCount="indefinite" path={`M${outer.join('L')}Z`} />
+          </circle>
+        ))}
+        <path d={outlinePath} fill="none" stroke={rarity === 'legendary' && !dim ? `url(#${id})` : edge} strokeWidth={rarity === 'legendary' ? 1.6 : rough ? 0.9 : 1.2} strokeLinejoin="round" opacity={rough ? 0.8 : 1} />
+        {rarity === 'epic' && claws.map((c, i) => <circle key={i} cx={16 + c[0] * 13 * 1.13} cy={17 - c[1] * 13 * 1.13} r="1.500" fill={gold} stroke={dim ? '#3B3590' : '#fff'} strokeWidth=".5" />)}
       </g>
-      {rarity === 'legendary' && !dim && (
-        <g>
-          <ellipse cx="16" cy="17" rx="15" ry="5" fill="none" stroke="#fff" strokeWidth=".9" opacity=".8" transform="rotate(-22 16 17)" strokeDasharray="2.500 2" />
-          <circle r="1.300" fill="#fff"><animateMotion dur="3.500s" repeatCount="indefinite" path="M1 17a15 5 -22 1 0 30 0a15 5 -22 1 0 -30 0" /></circle>
-        </g>
-      )}
       {!dim && (rarity === 'rare' || rarity === 'epic') && <path d="M27 2.500v5M24.500 5h5" stroke="#fff" strokeWidth="1.500" strokeLinecap="round" />}
       {!dim && (rarity === 'epic' || rarity === 'legendary') && <path d="M4 22v4M2 24h4" stroke="#fff" strokeWidth="1.400" strokeLinecap="round" />}
     </svg>
