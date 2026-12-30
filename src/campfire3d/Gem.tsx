@@ -89,7 +89,7 @@ export function Gem({ color, rarity, size = 40, dim = false }: { color: string; 
         )}
         <radialGradient id={`${id}h`} cx=".5" cy=".5" r=".5"><stop offset="0" stopColor="#fff" stopOpacity=".95" /><stop offset=".55" stopColor="#fff" stopOpacity=".25" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></radialGradient>
       </defs>
-      {(rarity === 'epic' || rarity === 'legendary') && !dim && <circle cx="16" cy="17" r="15" fill={base} opacity=".28" />}
+      {(rarity === 'epic' || rarity === 'legendary') && !dim && <circle cx="16" cy="17" r={rarity === 'legendary' ? 18.500 : 16.500} fill={base} opacity=".28" />}
       {rarity === 'legendary' && !dim && orbitLayer(false)}
       <g transform={`translate(16 17) scale(${SCALE[rarity]}) translate(-16 -17)`}>
         {rarity === 'epic' && <path d={settingPath} fill="none" stroke={gold} strokeWidth="2.600" strokeLinejoin="round" />}
