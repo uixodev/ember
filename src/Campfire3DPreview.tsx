@@ -783,10 +783,19 @@ export default function Campfire3DPreview() {
   }, []);
 
   // Check for a newer version, then reload (the installed app has no reload button of its own).
+  // Get the newest version for sure: forget the offline copy of the app (your fires are not touched, they live in
+  // localStorage), fetch the page fresh past the browser's own cache, then reload.
   const refresh = () => {
     const done = () => window.location.reload();
-    const t = window.setTimeout(done, 1500);
-    navigator.serviceWorker?.getRegistration().then((r) => r?.update()).catch(() => undefined).finally(() => { window.clearTimeout(t); window.setTimeout(done, 300); });
+    const t = window.setTimeout(done, 4000);
+    const forget = async () => {
+      const regs = await navigator.serviceWorker?.getRegistrations?.().catch(() => []) ?? [];
+      await Promise.all(regs.map((r) => r.unregister()));
+      const keys = await window.caches?.keys?.().catch(() => []) ?? [];
+      await Promise.all(keys.map((k) => window.caches.delete(k)));
+      await fetch(window.location.pathname, { cache: 'reload' }).catch(() => undefined);
+    };
+    void forget().catch(() => undefined).finally(() => { window.clearTimeout(t); done(); });
   };
   const removeFire = (id: string) => {
     setFires((all) => all.filter((f) => f.area.id !== id));
