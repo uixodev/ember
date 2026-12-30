@@ -23,7 +23,7 @@ import { BurningPanel, WoodPic } from './campfire3d/BurningPanel';
 import { setMusic } from './music';
 import { PotionBottle } from './campfire3d/PotionBottle';
 import { PotionGuide } from './campfire3d/PotionGuide';
-import { POTIONS, brew, coolingElapsed, removePotion, shownColor, usePotion, type PotionKind } from './campfire3d/potions';
+import { MAX_POTIONS, POTIONS, brew, coolingElapsed, removePotion, shownColor, usePotion, type PotionKind } from './campfire3d/potions';
 import { Gem } from './campfire3d/Gem';
 import { RARITIES, addGem, emptyCollection, recordFeed, rollGems, fuse, FUSE, fuseBlock, type Rarity, type Collection, type GemDrop } from './campfire3d/collection';
 import { DEFAULT_RUIN_HOURS, HOUR, RUIN_CHOICES, coldForMs, deadForMs, drainPerHour, msUntilNoXp, ruinProgress, xpAfterCold } from './campfire3d/neglect';
@@ -1303,6 +1303,13 @@ export default function Campfire3DPreview() {
               <span className={`c3-slot-xp${dockMult > 1 ? ' boost' : ''}`} title={dockMult > 1 ? `${WOOD_XP[k]} XP × ${dockMult} because the fire is ${dockMult === 3 ? 'Hot' : 'Warm'}` : undefined}>{WOOD_XP[k] * dockMult} XP</span>
             </button>
           ))}
+          {collection.potions.length > 0 && !placingId && (
+            <button type="button" className={`c3-slot c3-bag-slot${invOpen ? ' on' : ''}`} aria-label={`Potion bag, ${collection.potions.length} potions`} aria-expanded={invOpen} onClick={() => setInvOpen((o) => !o)}>
+              <svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.500 3h5v5l5 9a3 3 0 0 1-2.600 4.500H7.100A3 3 0 0 1 4.500 17l5-9Z" fill="none" stroke="currentColor" strokeWidth="1.800" strokeLinejoin="round" /><path d="M7.500 15h9" fill="none" stroke="currentColor" strokeWidth="1.800" strokeLinecap="round" /></svg>
+              <b>Potions</b>
+              <span>{collection.potions.length} of {MAX_POTIONS}</span>
+            </button>
+          )}
         </section>}
       </div>
 
