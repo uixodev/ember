@@ -1003,3 +1003,7 @@ button.c3-line { padding: 0; min-height: 28px; margin: 0; }
 .c3-side .c3-round.on { background: #fff; color: var(--navy); }
 .c3-side { background: none; border: 0; padding: 0; gap: 4px; }
 .c3-side .c3-round svg { filter: drop-shadow(0 1px 3px rgba(20, 16, 80, .8)); }
+/* on a desktop they sit in a row just above the control card */
+@media (min-width: 900px) {
+  .c3-side { top: auto; bottom: calc(var(--c3-bottom, 220px) + 2px); left: var(--c3-left, 20px); display: flex; gap: 6px; }
+}
