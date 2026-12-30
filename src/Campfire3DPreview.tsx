@@ -603,8 +603,19 @@ export default function Campfire3DPreview() {
   };
   const potionOnRef = useRef(potionOn);
   potionOnRef.current = potionOn;
+  // a hint for a potion: on hover with a mouse, or when you tap it
+  const [potionTip, setPotionTip] = useState<{ id: string; x: number; y: number } | null>(null);
+  const tipTimer = useRef<number | undefined>(undefined);
+  const showTip = (id: string, el: Element, hold = 0) => {
+    const r = el.getBoundingClientRect();
+    window.clearTimeout(tipTimer.current);
+    setPotionTip({ id, x: r.left + r.width / 2, y: r.top });
+    if (hold) tipTimer.current = window.setTimeout(() => setPotionTip(null), hold);
+  };
   const dragFlask = (id: string) => (e: React.PointerEvent) => {
     e.preventDefault();
+    setPotionTip(null);
+    const startX = e.clientX, startY = e.clientY, flaskEl = e.currentTarget;
     unlockAudio();
     setInvOpen(false);
     setFlask({ id, x: e.clientX, y: e.clientY });
@@ -612,6 +623,7 @@ export default function Campfire3DPreview() {
     const up = (ev: PointerEvent) => {
       window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
       setFlask(null);
+      if (ev.type === 'pointerup' && Math.hypot(ev.clientX - startX, ev.clientY - startY) < 8) { showTip(id, flaskEl, 4500); return; }
       const fireId = ev.type === 'pointerup' ? worldRef.current?.fireAtPoint(ev.clientX, ev.clientY) : null;
       if (fireId) potionOnRef.current(id, fireId);
     };
@@ -1279,7 +1291,7 @@ export default function Campfire3DPreview() {
               <div className="c3-rack" aria-label="Your potions">
                 <span className="c3-rack-label">Drag onto a fire</span>
                 {collection.potions.map((p) => (
-                  <button key={p.id} type="button" className="c3-flask" title={`${POTIONS[p.kind].name}: ${POTIONS[p.kind].blurb(p.power)} Drag onto a fire.`} aria-label={`${POTIONS[p.kind].name} potion. Drag onto a fire.`} onPointerDown={dragFlask(p.id)}>
+                  <button key={p.id} type="button" className="c3-flask" title={`${POTIONS[p.kind].name}: ${POTIONS[p.kind].blurb(p.power)} Drag onto a fire.`} aria-label={`${POTIONS[p.kind].name} potion. Drag onto a fire.`} onPointerDown={dragFlask(p.id)} onPointerEnter={(e) => { if (e.pointerType === 'mouse') showTip(p.id, e.currentTarget); }} onPointerLeave={(e) => { if (e.pointerType === 'mouse') setPotionTip(null); }}>
                     <PotionBottle kind={p.kind} color={p.color} power={p.power} size={40} />
                   </button>
                 ))}
@@ -1306,7 +1318,7 @@ export default function Campfire3DPreview() {
           {collection.potions.length > 0 && !placingId && (
             <div className="c3-shelf" role="group" aria-label="Your potions. Drag one onto a fire.">
               {collection.potions.map((p) => (
-                <button key={p.id} type="button" className="c3-flask" title={`${POTIONS[p.kind].name}: ${POTIONS[p.kind].blurb(p.power)} Drag onto a fire.`} aria-label={`${POTIONS[p.kind].name} potion. Drag onto a fire.`} onPointerDown={dragFlask(p.id)}>
+                <button key={p.id} type="button" className="c3-flask" title={`${POTIONS[p.kind].name}: ${POTIONS[p.kind].blurb(p.power)} Drag onto a fire.`} aria-label={`${POTIONS[p.kind].name} potion. Drag onto a fire.`} onPointerDown={dragFlask(p.id)} onPointerEnter={(e) => { if (e.pointerType === 'mouse') showTip(p.id, e.currentTarget); }} onPointerLeave={(e) => { if (e.pointerType === 'mouse') setPotionTip(null); }}>
                   <PotionBottle kind={p.kind} color={p.color} power={p.power} size={40} />
                 </button>
               ))}
@@ -1381,6 +1393,19 @@ export default function Campfire3DPreview() {
         />
       )}
       {potionsOpen && <PotionGuide onOpenGems={() => { setPotionsOpen(false); setCollectOpen(true); }} onClose={() => setPotionsOpen(false)} />}
+      {potionTip && !flask && (() => {
+        const p = collection.potions.find((x) => x.id === potionTip.id);
+        if (!p) return null;
+        const info = POTIONS[p.kind];
+        const left = Math.max(8, Math.min(window.innerWidth - 248, potionTip.x - 120));
+        return (
+          <div className="c3-ptip" role="tooltip" style={{ left, top: potionTip.y - 8 }}>
+            <b>{info.name}</b>
+            <span>{info.blurb(p.power)}</span>
+            <small>{RARITIES[p.power]?.name ?? 'Common'} strength · drag it onto a fire</small>
+          </div>
+        );
+      })()}
       {flask && (() => { const p = collection.potions.find((x) => x.id === flask.id); return p ? <div className="c3-flask-ghost" style={{ transform: `translate(${flask.x - 30}px, ${flask.y - 58}px) scale(1.5)` }}><PotionBottle kind={p.kind} color={p.color} power={p.power} size={60} /></div> : null; })()}
       {collectOpen && <CollectionScreen collection={collection} onGround={ground.length} onFuse={doFuse} onBrew={doBrew} onClose={() => setCollectOpen(false)} />}
       {logOpen && (
