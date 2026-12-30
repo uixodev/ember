@@ -6,7 +6,7 @@ import { dayKeyOf } from './calendar';
 import { isDay } from './burning';
 
 export interface JournalEntry { id: string; day: string; well: string; hard: string; fires: string[]; at: number }
-export const MAX_TEXT = 1000;
+export const MAX_TEXT = 2000;
 
 export function journalFrom(raw: unknown): JournalEntry[] {
   if (!Array.isArray(raw)) return [];

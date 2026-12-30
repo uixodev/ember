@@ -9,10 +9,10 @@ const short = (day: string) => new Date(`${day}T12:00`).toLocaleDateString('en',
 const hours = (m: number) => (m >= 90 ? `${Math.round(m / 60)} h` : `${m} min`);
 
 /** One day in the journal: what went well, what got in the way, and which fires it was about. It saves as you type. */
-function DayEditor({ day, entry, fires, today, onSave, onMove }: { day: string; entry?: JournalEntry; fires: WeekFire[]; today: string; onSave: (p: Patch) => void; onMove: (d: string) => void }) {
-  const [well, setWell] = useState(entry?.well ?? '');
-  const [hard, setHard] = useState(entry?.hard ?? '');
-  const [tags, setTags] = useState<string[]>(entry?.fires ?? []);
+function DayEditor({ day, entry, today, onSave, onMove }: { day: string; entry?: JournalEntry; today: string; onSave: (p: Patch) => void; onMove: (d: string) => void }) {
+  // one note per day; an older entry that had two fields shows them together
+  const [text, setText] = useState([entry?.well, entry?.hard].filter((t) => t && t.trim()).join('\n\n'));
+  const tags = entry?.fires ?? [];
   const [state, setState] = useState<'saved' | 'typing'>('saved');
   const dirty = useRef<Patch | null>(null);
   const save = useRef(onSave);
@@ -27,7 +27,6 @@ function DayEditor({ day, entry, fires, today, onSave, onMove }: { day: string; 
   // a pending change is written when the screen closes or the day changes
   useEffect(() => () => { if (dirty.current) save.current(dirty.current); }, []);
 
-  const toggle = (id: string) => { const next = tags.includes(id) ? tags.filter((t) => t !== id) : [...tags, id]; setTags(next); change({ well, hard, fires: next }); };
   return (
     <section className="jr-day" aria-label="Day">
       <header className="jr-nav">
@@ -35,20 +34,10 @@ function DayEditor({ day, entry, fires, today, onSave, onMove }: { day: string; 
         <b>{day === today ? `Today, ${short(day)}` : long(day)}</b>
         <button type="button" aria-label="Next day" disabled={day >= today} onClick={() => { flush(); onMove(addDays(day, 1)); }}>›</button>
       </header>
-      <label className="jr-field"><span>What went well</span>
-        <textarea value={well} rows={4} maxLength={1000} placeholder="Finished the intro, kept the kitchen clean…" onChange={(e) => { setWell(e.target.value); change({ well: e.target.value, hard, fires: tags }); }} />
+      <label className="jr-field"><span>How was your day</span>
+        <textarea value={text} rows={9} maxLength={2000} placeholder="What went well, what got in the way, anything you want to remember…" onChange={(e) => { setText(e.target.value); change({ well: e.target.value, hard: '', fires: tags }); }} />
       </label>
-      <label className="jr-field"><span>What got in the way</span>
-        <textarea value={hard} rows={4} maxLength={1000} placeholder="Too tired, phone, meetings…" onChange={(e) => { setHard(e.target.value); change({ well, hard: e.target.value, fires: tags }); }} />
-      </label>
-      {fires.length > 0 && (
-        <div className="jr-field"><span>About these fires</span>
-          <div className="jr-tags" role="group" aria-label="Fires this day was about">
-            {fires.map((f) => <button key={f.id} type="button" className={`tk-chip${tags.includes(f.id) ? ' on' : ''}`} aria-pressed={tags.includes(f.id)} onClick={() => toggle(f.id)}><i style={{ background: f.swatch }} />{f.name || 'Unnamed'}</button>)}
-          </div>
-        </div>
-      )}
-      <p className="jr-state" aria-live="polite">{state === 'saved' ? (well.trim() || hard.trim() ? 'Saved' : 'Write a line to keep this day') : 'Saving…'}</p>
+      <p className="jr-state" aria-live="polite">{state === 'saved' ? (text.trim() ? 'Saved' : 'Write a line to keep this day') : 'Saving…'}</p>
     </section>
   );
 }
@@ -86,7 +75,7 @@ export function JournalScreen({ journal, fires, events, ash, now, onSave, onClos
       </header>
       <div className="cl-tabs"><Segmented value={view} onChange={setView} options={[{ value: 'day', label: 'Day' }, { value: 'calendar', label: 'Calendar' }, { value: 'week', label: 'Week' }]} /></div>
       <div className="cl-body">
-        {view === 'day' && <DayEditor key={day} day={day} entry={entryFor(journal, day)} fires={fires} today={today} onSave={(p) => onSave(day, p)} onMove={setDay} />}
+        {view === 'day' && <DayEditor key={day} day={day} entry={entryFor(journal, day)} today={today} onSave={(p) => onSave(day, p)} onMove={setDay} />}
 
         {view === 'calendar' && (
           <section className="tk-cal" aria-label="Calendar">
