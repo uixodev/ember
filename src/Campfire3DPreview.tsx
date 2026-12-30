@@ -1078,58 +1078,107 @@ export default function Campfire3DPreview() {
         {panel === 'menu' && (
           <section className="c3-panel" aria-label="More options">
             <div className="c3-panel-head"><b>Options</b><button type="button" className="c3-x" aria-label="Close" onClick={() => setPanel(null)}>×</button></div>
-            <div className="c3-switches">
-              <button type="button" role="switch" aria-checked={creaturesAll} className={`c3-pill${creaturesAll ? ' on' : ''}`} onClick={() => setCreaturesAll((n) => !n)}>Creatures everywhere</button>
-              <button type="button" role="switch" aria-checked={saver} className={`c3-pill${saver ? ' on' : ''}`} onClick={toggleSaver}>Battery saver</button>
-              {SANDBOX && chosen && <button type="button" className="c3-pill" onClick={() => { const id = chosen.area.id; setFires((all) => all.map((f) => (f.area.id === id ? { ...f, percent: 0, xp: Math.max(f.xp, 400), since: Date.now() - 20 * HOUR } : f))); setPanel(null); }}>Test: fire went out 20 h ago</button>}
-              {SANDBOX && chosen && <button type="button" className="c3-pill" onClick={() => { const id = chosen.area.id; setFires((all) => all.map((f) => (f.area.id === id ? { ...f, percent: 0, since: Date.now() - (msUntilNoXp(f.xp) + (ruinHours || DEFAULT_RUIN_HOURS) * HOUR * 0.8) } : f))); setPanel(null); }}>Test: neglect this fire</button>}
-              <button type="button" className="c3-pill" disabled={fires.length === 0} onClick={() => setFrozen('all', !fires.every((f) => f.frozenAt !== undefined))}>{fires.length > 0 && fires.every((f) => f.frozenAt !== undefined) ? 'Unfreeze all' : 'Freeze all'}</button>
-              <button type="button" className="c3-pill" onClick={exportData}>Export backup</button>
-              <button type="button" className="c3-pill" onClick={() => fileRef.current?.click()}>Import backup (new or classic)</button>
-              {fires.length === 0 && <button type="button" className="c3-pill" onClick={loadSample}>Load example fires</button>}
-              <button type="button" className="c3-pill danger" disabled={fires.length === 0 && events.length === 0} onClick={() => setConfirmReset(true)}>Erase everything</button>
+            <div className="op-group">
+              <h3 className="op-title">Scene</h3>
+              <div className="op-row">
+                <span className="op-label">Day and night<small>The sky follows your clock</small></span>
+                <button type="button" role="switch" aria-checked={atmo.sky} aria-label="Day and night" className="op-switch" onClick={() => patchAtmo({ sky: !atmo.sky })}><i /></button>
+              </div>
+              <div className="op-row">
+                <span className="op-label">Nature sounds</span>
+                <button type="button" role="switch" aria-checked={atmo.sounds} aria-label="Nature sounds" className="op-switch" onClick={() => { unlockAudio(); patchAtmo({ sounds: !atmo.sounds }); }}><i /></button>
+              </div>
+              <div className="op-row">
+                <span className="op-label">Music</span>
+                <button type="button" role="switch" aria-checked={atmo.music} aria-label="Music" className="op-switch" onClick={() => { unlockAudio(); patchAtmo({ music: !atmo.music }); }}><i /></button>
+              </div>
+              <div className="op-row op-sub">
+                <span className="op-label"><small>Volume</small></span>
+                <input type="range" className="c3-range" min={0.05} max={1} step={0.05} value={atmo.musicVol} disabled={!atmo.music} aria-label="Music volume" onChange={(e) => patchAtmo({ musicVol: Number(e.target.value) })} />
+              </div>
+              <div className="op-row op-wrap" role="radiogroup" aria-label="Weather">
+                <span className="op-label">Weather</span>
+                <div className="op-chips">
+                  {(['auto', 'clear', 'rain', 'snow', 'wind'] as const).map((w) => (
+                    <button key={w} type="button" role="radio" aria-checked={atmo.weather === w} className={`op-chip${atmo.weather === w ? ' on' : ''}`} onClick={() => patchAtmo({ weather: w })}>{w === 'auto' ? 'Real' : w[0].toUpperCase() + w.slice(1)}</button>
+                  ))}
+                </div>
+              </div>
+              <div className="op-row">
+                <span className="op-label">Creatures everywhere</span>
+                <button type="button" role="switch" aria-checked={creaturesAll} aria-label="Creatures everywhere" className="op-switch" onClick={() => setCreaturesAll((n) => !n)}><i /></button>
+              </div>
+              <div className="op-row">
+                <span className="op-label">Battery saver<small>Calmer and lighter on the phone</small></span>
+                <button type="button" role="switch" aria-checked={saver} aria-label="Battery saver" className="op-switch" onClick={toggleSaver}><i /></button>
+              </div>
+              <p className="op-note">Now: {sky.phase === 'night' ? 'night' : sky.phase === 'dawn' ? 'sunrise' : sky.phase === 'dusk' ? 'sunset' : 'daytime'}, {cond.season}{cond.weather === 'clear' ? ', clear sky' : `, ${cond.weather}`}.</p>
             </div>
-            {fires.some((f) => f.archivedAt) && (
-              <div className="c3-archive">
-                <b>Archive</b>
-                {fires.filter((f) => f.archivedAt).map((f) => (
-                  <div key={f.area.id} className="c3-arch-row">
-                    <span>{f.area.name || 'Unnamed fire'}</span>
-                    <button type="button" className="c3-pill" onClick={() => restore(f.area.id)}>Bring back</button>
-                    <button type="button" className="c3-pill danger" onClick={() => setConfirmDel(f.area.id)}>Delete</button>
-                  </div>
-                ))}
+
+            <div className="op-group">
+              <h3 className="op-title">Companion</h3>
+              <div className="op-row">
+                <label className="op-label" htmlFor="c3-pet">Who runs to your fires</label>
+                <select id="c3-pet" className="c3-select" value={atmo.pet} onChange={(e) => patchAtmo({ pet: e.target.value as Atmo['pet'] })}>
+                  <option value="none">None</option>
+                  <option value="cinder">{PET_NAMES.cinder}</option>
+                  {CREATURE_IDS.map((c) => <option key={c} value={c}>{CREATURE_NAMES[c]}</option>)}
+                </select>
+              </div>
+              <p className="op-note">It runs to a fire you feed and keeps the cold ones company.</p>
+              <div className="op-row op-wrap" role="radiogroup" aria-label="Creatures of gloom">
+                <span className="op-label">Gloom creatures wreck a cold fire after<small>Never means a cold fire is only sad</small></span>
+                <div className="op-chips">
+                  {[0, ...RUIN_CHOICES].map((h) => (
+                    <button key={h} type="button" role="radio" aria-checked={ruinHours === h} className={`op-chip${ruinHours === h ? ' on' : ''}`} onClick={() => chooseRuin(h)}>{h === 0 ? 'Never' : h === 24 ? '1 day' : h === 168 ? '1 week' : `${h / 24} days`}</button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="op-group">
+              <h3 className="op-title">Fires</h3>
+              <div className="op-row">
+                <span className="op-label">All fires<small>Freezing holds heat and XP where they are</small></span>
+                <button type="button" className="op-btn" disabled={fires.length === 0} onClick={() => setFrozen('all', !fires.every((f) => f.frozenAt !== undefined))}>{fires.length > 0 && fires.every((f) => f.frozenAt !== undefined) ? 'Unfreeze all' : 'Freeze all'}</button>
+              </div>
+              {fires.length === 0 && <div className="op-row"><span className="op-label">No fires yet</span><button type="button" className="op-btn" onClick={loadSample}>Load examples</button></div>}
+              {fires.some((f) => f.archivedAt) && (
+                <div className="op-arch">
+                  <span className="op-sub">Archive</span>
+                  {fires.filter((f) => f.archivedAt).map((f) => (
+                    <div key={f.area.id} className="op-row">
+                      <span className="op-label">{f.area.name || 'Unnamed fire'}</span>
+                      <button type="button" className="op-btn" onClick={() => restore(f.area.id)}>Bring back</button>
+                      <button type="button" className="op-btn danger" onClick={() => setConfirmDel(f.area.id)}>Delete</button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="op-group">
+              <h3 className="op-title">Your data</h3>
+              <div className="op-row">
+                <span className="op-label">Backup<small>Everything in one file</small></span>
+                <button type="button" className="op-btn" onClick={exportData}>Export</button>
+                <button type="button" className="op-btn" onClick={() => fileRef.current?.click()}>Import</button>
+              </div>
+              <div className="op-row">
+                <span className="op-label">Start over<small>Deletes all fires and history</small></span>
+                <button type="button" className="op-btn danger" disabled={fires.length === 0 && events.length === 0} onClick={() => setConfirmReset(true)}>Erase everything</button>
+              </div>
+            </div>
+
+            {SANDBOX && chosen && (
+              <div className="op-group">
+                <h3 className="op-title">Testing</h3>
+                <div className="op-row op-wrap">
+                  {<button type="button" className="op-btn" onClick={() => { const id = chosen.area.id; setFires((all) => all.map((f) => (f.area.id === id ? { ...f, percent: 0, xp: Math.max(f.xp, 400), since: Date.now() - 20 * HOUR } : f))); setPanel(null); }}>Test: fire went out 20 h ago</button>}
+                  {<button type="button" className="op-btn" onClick={() => { const id = chosen.area.id; setFires((all) => all.map((f) => (f.area.id === id ? { ...f, percent: 0, since: Date.now() - (msUntilNoXp(f.xp) + (ruinHours || DEFAULT_RUIN_HOURS) * HOUR * 0.8) } : f))); setPanel(null); }}>Test: neglect this fire</button>}
+                </div>
               </div>
             )}
-            <div className="c3-switches" aria-label="Sky and sounds">
-              <button type="button" role="switch" aria-checked={atmo.sky} className={`c3-pill${atmo.sky ? ' on' : ''}`} onClick={() => patchAtmo({ sky: !atmo.sky })}>Day and night</button>
-              <button type="button" role="switch" aria-checked={atmo.sounds} className={`c3-pill${atmo.sounds ? ' on' : ''}`} onClick={() => { unlockAudio(); patchAtmo({ sounds: !atmo.sounds }); }}>Nature sounds</button>
-            </div>
-            <div className="c3-switches" aria-label="Music">
-              <button type="button" role="switch" aria-checked={atmo.music} className={`c3-pill${atmo.music ? ' on' : ''}`} onClick={() => { unlockAudio(); patchAtmo({ music: !atmo.music }); }}>Music</button>
-              <input type="range" className="c3-range" min={0.05} max={1} step={0.05} value={atmo.musicVol} disabled={!atmo.music} aria-label="Music volume" onChange={(e) => patchAtmo({ musicVol: Number(e.target.value) })} />
-            </div>
-            <div className="c3-switches" role="radiogroup" aria-label="Weather">
-              <span className="c3-lab-inline">Weather</span>
-              {(['auto', 'clear', 'rain', 'snow', 'wind'] as const).map((w) => (
-                <button key={w} type="button" role="radio" aria-checked={atmo.weather === w} className={`c3-pill${atmo.weather === w ? ' on' : ''}`} onClick={() => patchAtmo({ weather: w })}>{w === 'auto' ? 'Real' : w[0].toUpperCase() + w.slice(1)}</button>
-              ))}
-            </div>
-            <div className="c3-switches">
-              <label className="c3-lab-inline" htmlFor="c3-pet">Companion</label>
-              <select id="c3-pet" className="c3-select" value={atmo.pet} onChange={(e) => patchAtmo({ pet: e.target.value as Atmo['pet'] })}>
-                <option value="none">None</option>
-                <option value="cinder">{PET_NAMES.cinder}</option>
-                {CREATURE_IDS.map((c) => <option key={c} value={c}>{CREATURE_NAMES[c]}</option>)}
-              </select>
-            </div>
-            <span className="camp-size-note">Now: {sky.phase === 'night' ? 'night' : sky.phase === 'dawn' ? 'sunrise' : sky.phase === 'dusk' ? 'sunset' : 'daytime'}, {cond.season}{cond.weather === 'clear' ? ', clear sky' : `, ${cond.weather}`}. The companion runs to a fire you feed and keeps the cold ones company.</span>
-            <div className="c3-switches" role="radiogroup" aria-label="Creatures of gloom">
-              <span className="c3-lab-inline">Gloom creatures wreck a cold fire after</span>
-              {[0, ...RUIN_CHOICES].map((h) => (
-                <button key={h} type="button" role="radio" aria-checked={ruinHours === h} className={`c3-pill${ruinHours === h ? ' on' : ''}`} onClick={() => chooseRuin(h)}>{h === 0 ? 'Never' : h === 24 ? '1 day' : h === 168 ? '1 week' : `${h / 24} days`}</button>
-              ))}
-            </div>
             {cloud.state.kind !== 'off' && (
               <div className="c3-cloud" aria-label="Account">
                 <b>Account</b>
