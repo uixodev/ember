@@ -52,6 +52,8 @@ export interface FireSpec {
   smoke?: number;
   /** Frozen: the flames, sparks, snow and creatures stand still under ice. */
   frozen?: boolean;
+  /** Wears a golden crown and ring: the area to pay attention to. */
+  focus?: boolean;
 }
 export interface LabelPos {
   id: string; x: number; y: number; depth: number; visible: boolean;
@@ -138,7 +140,7 @@ interface FireObj {
   paintedLevel: Level | null; paintedColor: PaletteId | null;
   logs: LogObj[];
   tier: Tier; decor: TierDecor | null;
-  frozenT: number; frozenShown: number; frozenPainted: boolean; ice: THREE.Group | null; smokeTimer?: number; decorGrow: number; tierSeen: boolean; ruinShown: number; charred: boolean; pest: { id: PestId; obj: Creature } | null; pestShown: number;
+  frozenT: number; frozenShown: number; frozenPainted: boolean; ice: THREE.Group | null; smokeTimer?: number; decorGrow: number; tierSeen: boolean; ruinShown: number; charred: boolean; pest: { id: PestId; obj: Creature } | null; pestShown: number; focusObj: { group: THREE.Group; crown: THREE.Group; ring: THREE.Mesh } | null; focusShown: number; focusTop: number;
   flames: THREE.Group; creature: { id: CreatureId; obj: Creature } | null; creatureShown: number; facing: number;
 }
 
@@ -505,7 +507,7 @@ export class CampfireWorld {
     }
 
     this.scene.add(group);
-    return { id: spec.id, spec, logs: [], group, scale, flames: fireGroup, creature: null, creatureShown: 0, facing: 0, pos: new THREE.Vector3(), tongues, coals, stones, hotPool, coldPool, ring, hit, ash, shownF: FLAME_LEVEL[spec.level], shownCoal: COAL_GLOW[spec.level], shownCold: spec.level === 0 ? 1 : 0, flare: 0, excite: 0, index, paintedLevel: null, paintedColor: spec.color, tier: 1, decor: null, decorGrow: 1, tierSeen: false, frozenT: 0, frozenShown: 0, frozenPainted: false, ice: null, ruinShown: 0, charred: false, pest: null, pestShown: 0 };
+    return { id: spec.id, spec, logs: [], group, scale, flames: fireGroup, creature: null, creatureShown: 0, facing: 0, pos: new THREE.Vector3(), tongues, coals, stones, hotPool, coldPool, ring, hit, ash, shownF: FLAME_LEVEL[spec.level], shownCoal: COAL_GLOW[spec.level], shownCold: spec.level === 0 ? 1 : 0, flare: 0, excite: 0, index, paintedLevel: null, paintedColor: spec.color, tier: 1, decor: null, decorGrow: 1, tierSeen: false, frozenT: 0, frozenShown: 0, frozenPainted: false, ice: null, ruinShown: 0, charred: false, pest: null, pestShown: 0, focusObj: null, focusShown: 0, focusTop: 0 };
   }
 
   /** Create, update and arrange one campfire per area. */
@@ -1295,6 +1297,7 @@ export class CampfireWorld {
       if (!f.spec.frozen) f.frozenT = clock;
       const t = f.frozenT;
       this.updateFreeze(f, dt);
+      this.updateFocus(f, dt, clock);
       const lvl = f.spec.level;
       const sparkCols = PALETTES[f.spec.color].sparks.map((c) => new THREE.Color(c));
       // rain hisses on a weak fire: it burns a little smaller until the sky clears
@@ -1440,6 +1443,63 @@ export class CampfireWorld {
   private creatureFor(f: FireObj): CreatureId | null {
     const c = f.spec.creature;
     return c === 'none' ? null : c === 'auto' ? autoCreature(f.id) : c;
+  }
+
+  private focusKit: { gold: THREE.MeshStandardMaterial; glow: THREE.MeshBasicMaterial; band: THREE.BufferGeometry; prong: THREE.BufferGeometry; ball: THREE.BufferGeometry; ring: THREE.BufferGeometry } | null = null;
+
+  /** A golden crown floating over the fire and a golden ring round its stones, for the areas that need attention. */
+  private updateFocus(f: FireObj, dt: number, t: number): void {
+    const want = f.spec.focus ? 1 : 0;
+    f.focusShown = damp(f.focusShown, want, want ? 3 : 4, dt);
+    if (Math.abs(f.focusShown - want) < 0.003) f.focusShown = want;
+    if (f.focusShown <= 0 && f.focusObj) { f.group.remove(f.focusObj.group); (f.focusObj.ring.material as THREE.Material).dispose(); f.focusObj = null; return; }
+    if (f.focusShown <= 0) return;
+    if (!f.focusObj) {
+      if (!this.focusKit) {
+        this.focusKit = {
+          gold: new THREE.MeshStandardMaterial({ color: 0xffc93a, emissive: 0xffa400, emissiveIntensity: 0.45, roughness: 0.28, metalness: 0.55, flatShading: true, side: THREE.DoubleSide }),
+          glow: new THREE.MeshBasicMaterial({ color: 0xffd84d, transparent: true, opacity: 0.85, depthWrite: false }),
+          band: new THREE.CylinderGeometry(0.3, 0.24, 0.15, 10, 1, true),
+          prong: new THREE.ConeGeometry(0.07, 0.24, 6),
+          ball: new THREE.SphereGeometry(0.045, 8, 6),
+          ring: new THREE.TorusGeometry(1.42, 0.055, 6, 48),
+        };
+        this.disposables.push(this.focusKit.gold, this.focusKit.glow, this.focusKit.band, this.focusKit.prong, this.focusKit.ball, this.focusKit.ring);
+      }
+      const k = this.focusKit;
+      const group = new THREE.Group();
+      const crown = new THREE.Group();
+      crown.add(new THREE.Mesh(k.band, k.gold));
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        const prong = new THREE.Mesh(k.prong, k.gold);
+        prong.position.set(Math.cos(a) * 0.27, 0.19, Math.sin(a) * 0.27);
+        const ball = new THREE.Mesh(k.ball, k.glow);
+        ball.position.set(Math.cos(a) * 0.27, 0.33, Math.sin(a) * 0.27);
+        crown.add(prong, ball);
+      }
+      const ring = new THREE.Mesh(k.ring, new THREE.MeshBasicMaterial({ color: 0xffd84d, transparent: true, opacity: 0.85, depthWrite: false }));
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = 0.05;
+      group.add(crown, ring);
+      f.group.add(group);
+      f.focusObj = { group, crown, ring };
+    }
+    // float over the head of the creature standing on the flames, or over the flames
+    if (!f.focusTop || this.labelFrame % 6 === 0) {
+      const flames = (2.05 + (f.tier >= 7 ? 0.55 : 0)) * f.scale;
+      const cr = f.creature && f.creatureShown > 0.05 ? new THREE.Box3().setFromObject(f.creature.obj.group).max.y : 0;
+      f.focusTop = Math.max(flames + 0.15 * f.scale, cr + 0.1 * f.scale);
+    }
+    const o = f.focusObj;
+    const e = f.focusShown;
+    const calm = this.opts.reducedMotion;
+    o.crown.position.y = (f.focusTop - f.group.position.y) / f.scale + (calm ? 0 : Math.sin(t * 2.1 + f.index) * 0.05);
+    o.crown.rotation.y = calm ? 0 : t * 0.9;
+    o.crown.scale.setScalar(Math.max(0.001, e) * 1.7);
+    const pulse = calm ? 1 : 0.85 + 0.15 * Math.sin(t * 2.4 + f.index);
+    o.ring.scale.setScalar(0.6 + 0.4 * e);
+    (o.ring.material as THREE.MeshBasicMaterial).opacity = 0.85 * e * pulse;
   }
 
   /** Ice grows around a frozen fire and melts away when it is let go. The flames stay as they were, locked in. */

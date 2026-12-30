@@ -419,7 +419,7 @@ export default function Campfire3DPreview() {
   // every creature is open: "auto" gives each fire its own
   const resolveCreature = (c: Fire['creature'], id: string): CreatureId | 'none' => (c === 'none' ? 'none' : c !== 'auto' ? c : autoCreature(id));
   useEffect(() => {
-    worldRef.current?.setFires(shown.map((f) => ({ id: f.area.id, level: f.level, progress: f.progress, size: f.size, color: f.color, style: f.style, creature: resolveCreature(f.creature, f.area.id), pos: f.pos, tier: f.tier, ruin: f.ruin, smoke: f.smoke, frozen: f.frozen, heat: f.pct, logs: f.burning?.map((b) => ({ id: b.id, kind: b.kind })) })));
+    worldRef.current?.setFires(shown.map((f) => ({ id: f.area.id, level: f.level, progress: f.progress, size: f.size, color: f.color, style: f.style, creature: resolveCreature(f.creature, f.area.id), pos: f.pos, tier: f.tier, ruin: f.ruin, smoke: f.smoke, frozen: f.frozen, focus: f.focus, heat: f.pct, logs: f.burning?.map((b) => ({ id: b.id, kind: b.kind })) })));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown]);
   useEffect(() => { if (focusId) { worldRef.current?.focusFire(focusId); setFocusId(null); } }, [focusId, shown]);
@@ -848,6 +848,9 @@ export default function Campfire3DPreview() {
               <button type="button" className="c3-x" aria-label="Close" onClick={() => setPanel(null)}>×</button>
             </div>
             <Segmented value={tab} onChange={setTab} options={[{ value: 'size', label: 'Size' }, { value: 'colour', label: 'Colour' }, { value: 'style', label: 'Style' }, { value: 'creature', label: 'Creature' }, { value: 'level', label: 'Level' }]} />
+            <div className="c3-switches">
+              <button type="button" role="switch" aria-checked={!!chosen.focus} className={`c3-pill${chosen.focus ? ' on' : ''}`} onClick={() => patch({ focus: chosen.focus ? undefined : true })}>👑 Needs my attention</button>
+            </div>
             <div className="c3-panel-body">
               {tab === 'level' && (() => {
                 const xp = progressInLevel(chosen.xp);

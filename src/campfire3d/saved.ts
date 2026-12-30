@@ -32,6 +32,8 @@ export interface Fire {
   style: FireStyle;
   creature: CreatureId | 'auto' | 'none';
   main?: boolean;
+  /** An area that needs extra attention: it wears a golden crown and a golden ring. */
+  focus?: boolean;
   pos?: { x: number; z: number };
   /** Tasks in progress: the wood you fed with "in progress" ticked, still burning in the fire until you tick it done. */
   burning?: Burning[];
@@ -73,6 +75,7 @@ function fireFrom(raw: unknown): Fire | null {
     percent, xp: Math.round(num(r.xp, 0, 1e12, typeof r.rank === 'number' ? xpToReach(Math.max(1, Math.min(1e5, Math.round(r.rank)))) : -1)), since: num(r.since, 0, 8.64e15, Date.now()), rate: r.customRate === true ? num(r.rate, 1, 2000, SIZE_RATE[size]) : SIZE_RATE[size], customRate: r.customRate === true ? true : undefined, frozenAt: typeof r.frozenAt === 'number' && r.frozenAt > 0 ? num(r.frozenAt, 0, 8.64e15, 0) : undefined,
     size, color, style, creature,
     main: r.main === true ? true : undefined,
+    focus: r.focus === true ? true : undefined,
     burning: burningFrom(r.burning),
     ash: ashFrom(r.ash),
     thoughts: thoughtsFrom(r.thoughts),
