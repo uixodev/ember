@@ -14,7 +14,7 @@ function shade(hex: string, amount: number): string {
 
 let gemCount = 0;
 
-const SCALE: Record<Rarity, number> = { common: 0.8, uncommon: 0.88, rare: 0.96, epic: 1, legendary: 0.72 };
+const SCALE: Record<Rarity, number> = { common: 0.8, uncommon: 0.88, rare: 0.96, epic: 1, legendary: 1 };
 
 /**
  * A stone in the colour of a fire, cut in the shape of that colour. The cut shows the rarity: a rough stone, a polished one,
@@ -64,7 +64,7 @@ export function Gem({ color, rarity, size = 40, dim = false }: { color: string; 
   const claws = [0, 1, 2, 3].map((q) => outline[Math.floor((q / 4) * n)]);
 
   // legendary: a bright four-point star circles the stone on a tilted orbit, passing behind it and then in front
-  const ORBIT = 'M4.200 17a11.800 5 0 1 0 23.600 0a11.800 5 0 1 0 -23.600 0Z';
+  const ORBIT = 'M1 17a15 6.500 0 1 0 30 0a15 6.500 0 1 0 -30 0Z';
   const orbitLayer = (front: boolean) => (
     <g transform="rotate(-24 16 17)" clipPath={`url(#${id}${front ? 'f' : 'b'})`}>
       <path d={ORBIT} fill="none" stroke="#fff" strokeWidth=".7" strokeDasharray="1.600 1.600" opacity={front ? 0.85 : 0.45} />
