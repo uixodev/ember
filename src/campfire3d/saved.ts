@@ -38,6 +38,8 @@ export interface Fire {
   /** Potion effects still running on this fire. */
   slow?: { from: number; until: number };
   gift?: number;
+  lucky?: boolean;
+  glow?: number;
   tint?: { color: PaletteId; until: number };
   pos?: { x: number; z: number };
   /** Tasks in progress: the wood you fed with "in progress" ticked, still burning in the fire until you tick it done. */
@@ -137,8 +139,10 @@ function potionsFrom(raw: unknown): Potion[] {
   return out.slice(0, MAX_POTIONS);
 }
 
-function effectsFrom(r: Record<string, unknown>): Pick<Fire, 'slow' | 'gift' | 'tint'> {
-  const out: Pick<Fire, 'slow' | 'gift' | 'tint'> = {};
+function effectsFrom(r: Record<string, unknown>): Pick<Fire, 'slow' | 'gift' | 'tint' | 'lucky' | 'glow'> {
+  const out: Pick<Fire, 'slow' | 'gift' | 'tint' | 'lucky' | 'glow'> = {};
+  if (r.lucky === true) out.lucky = true;
+  if (typeof r.glow === 'number' && r.glow > 0) out.glow = num(r.glow, 0, 8.64e15, 0);
   const s = r.slow as Record<string, unknown> | undefined;
   if (s && typeof s.from === 'number' && typeof s.until === 'number') out.slow = { from: num(s.from, 0, 8.64e15, 0), until: num(s.until, 0, 8.64e15, 0) };
   if (typeof r.gift === 'number' && r.gift >= 2) out.gift = Math.min(3, Math.round(r.gift));

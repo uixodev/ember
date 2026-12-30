@@ -106,5 +106,12 @@ export function relightAsh(list: Ashed[] | undefined, id: string): { rest: Ashed
   return { rest: rest.length ? rest : undefined, task };
 }
 
+/** Push every deadline in a fire back by some days. Returns how many moved; tasks without a deadline stay as they are. */
+export function postpone(list: Burning[] | undefined, days: number, shift: (day: string, n: number) => string): { list: Burning[] | undefined; moved: number } {
+  let moved = 0;
+  const out = (list ?? []).map((b) => { if (!b.due) return b; moved++; return { ...b, due: shift(b.due, days) }; });
+  return { list: list ? out : undefined, moved };
+}
+
 /** Ash, newest first. */
 export const newestFirst = <T extends { doneAt: number }>(list: T[]): T[] => [...list].sort((a, b) => b.doneAt - a.doneAt);

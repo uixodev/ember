@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_BURNING, addAsh, addBurning, ashFrom, burningFrom, newestFirst, relightAsh, byDeadline, dueText, finishBurning, sinceText } from './burning';
+import { MAX_BURNING, addAsh, addBurning, ashFrom, burningFrom, newestFirst, relightAsh, byDeadline, dueText, finishBurning, sinceText, postpone } from './burning';
 
 const b = (id: string) => ({ id, kind: 'log' as const, note: id, at: 1 });
 
@@ -70,4 +70,15 @@ describe('ash', () => {
     expect(relightAsh(list, 'zzz').task).toBeNull();
   });
   it('sorts newest first', () => { expect(newestFirst([{ doneAt: 1 }, { doneAt: 3 }, { doneAt: 2 }]).map((x) => x.doneAt)).toEqual([3, 2, 1]); });
+});
+
+describe('postpone', () => {
+  it('moves every deadline and leaves tasks without one', () => {
+    const list = [{ ...b('a'), due: '2026-12-31' }, b('c'), { ...b('d'), due: '2027-01-05' }];
+    const r = postpone(list, 2, (day, n) => `${day}+${n}`);
+    expect(r.moved).toBe(2);
+    expect(r.list![0].due).toBe('2026-12-31+2');
+    expect(r.list![1].due).toBeUndefined();
+    expect(postpone(undefined, 1, (d) => d)).toEqual({ list: undefined, moved: 0 });
+  });
 });

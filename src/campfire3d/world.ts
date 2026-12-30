@@ -54,6 +54,8 @@ export interface FireSpec {
   frozen?: boolean;
   /** Wears a golden crown and ring: the area to pay attention to. */
   focus?: boolean;
+  /** Glows brighter (the Moonlight potion). */
+  glow?: boolean;
 }
 export interface LabelPos {
   id: string; x: number; y: number; depth: number; visible: boolean;
@@ -1320,7 +1322,7 @@ export class CampfireWorld {
       const over = this.hover === f.id;
       f.excite = damp(f.excite, over ? 1 : 0, 8, dt);
       const F = f.shownF;
-      const boost = 1 + f.flare * 0.4 + f.excite * 0.14 + this.night * 0.06 * F;
+      const boost = 1 + f.flare * 0.4 + f.excite * 0.14 + this.night * 0.06 * F + (f.spec.glow ? 0.18 : 0);
       if (F > 0.3) anyWarm = true;
 
       const style = f.spec.style;

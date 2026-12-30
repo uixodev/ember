@@ -14,11 +14,11 @@ import { CollectionScreen } from './campfire3d/CollectionScreen';
 import { RankingScreen } from './campfire3d/RankingScreen';
 import { TasksScreen } from './campfire3d/TasksScreen';
 import { JournalScreen } from './campfire3d/JournalScreen';
-import { saveEntry, type JournalEntry } from './campfire3d/journal';
+import { addDays, saveEntry, type JournalEntry } from './campfire3d/journal';
 import { addThought, bubblesOf, patchThought, removeThought, type Look } from './campfire3d/thoughts';
 import { ThoughtEditor } from './campfire3d/ThoughtEditor';
 import { ThoughtsSheet } from './campfire3d/ThoughtsSheet';
-import { addAsh, addBurning, finishBurning, relightAsh } from './campfire3d/burning';
+import { addAsh, addBurning, finishBurning, newestFirst, postpone, relightAsh } from './campfire3d/burning';
 import { BurningPanel, WoodPic } from './campfire3d/BurningPanel';
 import { setMusic } from './music';
 import { PotionBottle, PotionsScreen } from './campfire3d/PotionsScreen';
@@ -424,7 +424,7 @@ export default function Campfire3DPreview() {
   // every creature is open: "auto" gives each fire its own
   const resolveCreature = (c: Fire['creature'], id: string): CreatureId | 'none' => (c === 'none' ? 'none' : c !== 'auto' ? c : autoCreature(id));
   useEffect(() => {
-    worldRef.current?.setFires(shown.map((f) => ({ id: f.area.id, level: f.level, progress: f.progress, size: f.size, color: f.color, style: f.style, creature: resolveCreature(f.creature, f.area.id), pos: f.pos, tier: f.tier, ruin: f.ruin, smoke: f.smoke, frozen: f.frozen, focus: f.focus, heat: f.pct, logs: f.burning?.map((b) => ({ id: b.id, kind: b.kind })) })));
+    worldRef.current?.setFires(shown.map((f) => ({ id: f.area.id, level: f.level, progress: f.progress, size: f.size, color: f.color, style: f.style, creature: resolveCreature(f.creature, f.area.id), pos: f.pos, tier: f.tier, ruin: f.ruin, smoke: f.smoke, frozen: f.frozen, focus: f.focus, glow: !!(f.glow && f.glow > now), heat: f.pct, logs: f.burning?.map((b) => ({ id: b.id, kind: b.kind })) })));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown]);
   useEffect(() => { if (focusId) { worldRef.current?.focusFire(focusId); setFocusId(null); } }, [focusId, shown]);
@@ -513,10 +513,12 @@ export default function Campfire3DPreview() {
       setSel(fire.area.id);
       setPop({ id: fire.area.id, key: Date.now(), up: after > before, text: after > before ? (newDesign ? `New design: ${tierOfLevel(after).name}` : `Level ${after}`) : undefined, gainXp: earned, mult, from: before, to: after, tierFrom: tierOfLevel(before).tier, tierTo: tierOfLevel(after).tier });
     }, 1300);
-    setFires((all) => all.map((f) => (f.area.id === fire.area.id ? { ...f, percent: Math.min(MAX_HEAT, fire.pct + gain), xp: currentXp(f, Date.now()) + earned, since: Date.now(), gift: undefined } : f)));
+    setFires((all) => all.map((f) => (f.area.id === fire.area.id ? { ...f, percent: Math.min(MAX_HEAT, fire.pct + gain), xp: currentXp(f, Date.now()) + earned, since: Date.now(), gift: undefined, lucky: undefined } : f)));
     if (fire.ruin > 0) window.setTimeout(() => { play('ignite'); setToast({ key: Date.now() + 2, text: fire.ruin >= 1 ? `${fire.area.name || 'The fire'} is rebuilt` : 'The gloom creature runs away' }); }, 700);
     // the collection: wood and XP counted, maybe a gem
-    const drop = rollGem(kind, fire.level, fire.color);
+    // a Lucky potion makes the first roll certain to pass, the rest stays random
+    let sure = !!fire.lucky;
+    const drop = rollGem(kind, fire.level, fire.color, fire.lucky ? () => (sure ? ((sure = false), 0) : Math.random()) : undefined);
     setCollection(recordFeed(collection, { kind, xp: earned, levelsGained: after - before, at: Date.now() }));
     // a gem hops out of the fire and lands on the ground: tap it to pick it up
     if (drop) window.setTimeout(() => spawnGem(fire, drop), 1500);
@@ -538,12 +540,35 @@ export default function Campfire3DPreview() {
     if (fire.frozen) { play('error'); setToast({ key: Date.now(), text: 'This fire is frozen. Unfreeze it first.' }); return; }
     const at = Date.now();
     const u = usePotion(potion, { slow: fire.slow, gift: fire.gift, tint: fire.tint }, fire.pct, MAX_HEAT, at);
-    setFires((all) => all.map((f) => (f.area.id === fireId ? { ...f, ...u.effects, ...(u.heat !== undefined ? { percent: u.heat, xp: currentXp(f, at), since: at } : {}) } : f)));
+    let extra: Partial<Fire> = {};
+    let text = u.text;
+    if (potion.kind === 'time') {
+      const days = potion.power >= 3 ? 2 : 1;
+      const r = postpone(fire.burning, days, addDays);
+      if (!r.moved) { play('error'); setToast({ key: at, text: 'No deadlines are burning in this fire.' }); return; }
+      extra = { burning: r.list };
+      text = `${r.moved} deadline${r.moved === 1 ? '' : 's'} pushed back ${days} day${days === 1 ? '' : 's'}`;
+    }
+    if (potion.kind === 'ashes') {
+      const n = potion.power >= 3 ? 2 : 1;
+      const picked = newestFirst(fire.ash ?? []).slice(0, n);
+      if (!picked.length) { play('error'); setToast({ key: at, text: 'There is no ash in this fire.' }); return; }
+      let burning = fire.burning; let ash = fire.ash;
+      for (const a of picked) { const { rest, task } = relightAsh(ash, a.id); ash = rest; if (task) burning = addBurning(burning, { id: task.id, kind: task.kind, note: task.note, at }); }
+      extra = { burning, ash };
+      text = `${picked.length} task${picked.length === 1 ? '' : 's'} back in the flames`;
+    }
+    setFires((all) => all.map((f) => (f.area.id === fireId ? { ...f, ...u.effects, ...extra, ...(u.heat !== undefined ? { percent: u.heat, xp: currentXp(f, at), since: at } : {}) } : f)));
     setCollection(removePotion(collection, potionId));
     play('ignite');
     worldRef.current?.flare(fireId);
+    if (u.burst) { play('big'); worldRef.current?.celebrate(fireId, [PALETTES[fire.color].swatch, '#FFFFFF', '#FFD84D'], true); }
+    if (u.chat) {
+      const tales = ['Once a spark dreamed of becoming a star…', 'The logs whisper when nobody listens.', 'I once saw a gem hop out of the fire!', 'Every fire here has its own name.', 'Ember the ember lost a sock. Wait, no feet.', 'The moon keeps a spare flame, you know.', 'Shh, the coals are telling secrets.', 'Long ago all fires were one fire.'];
+      for (let i = 0; i < u.chat; i++) window.setTimeout(() => speak(tales[Math.floor(Math.random() * tales.length)]), 400 + i * 5500);
+    }
     if (u.cheer) { worldRef.current?.cheerCompanion(fireId); speak('Yum! Is that for me? Thank you!'); }
-    setToast({ key: at, text: `${POTIONS[potion.kind].name}: ${u.text}` });
+    setToast({ key: at, text: `${POTIONS[potion.kind].name}: ${text}` });
   };
   const potionOnRef = useRef(potionOn);
   potionOnRef.current = potionOn;
@@ -1121,9 +1146,11 @@ export default function Campfire3DPreview() {
                 )}
               </div>
             ); })()}
-            {(chosen.gift || (chosen.slow && chosen.slow.until > now) || (chosen.tint && chosen.tint.until > now)) && (
+            {(chosen.gift || chosen.lucky || chosen.glow || (chosen.slow && chosen.slow.until > now) || (chosen.tint && chosen.tint.until > now)) && (
               <div className="c3-fx" aria-label="Potion effects">
                 {chosen.gift ? <span>🎁 Next wood {chosen.gift}× XP</span> : null}
+                {chosen.lucky ? <span>🍀 Next wood drops a gem</span> : null}
+                {chosen.glow ? <span>🌙 Glowing · {Math.max(1, Math.round(((fires.find((x) => x.area.id === chosen.area.id)?.glow ?? 0) - now) / 3_600_000))}h left</span> : null}
                 {chosen.slow && chosen.slow.until > now ? <span>⏳ Cools slowly · {Math.max(1, Math.round((chosen.slow.until - now) / 3_600_000))}h left</span> : null}
                 {chosen.tint && chosen.tint.until > now ? <span>🎨 Dyed · {Math.max(1, Math.round((chosen.tint.until - now) / 3_600_000))}h left</span> : null}
               </div>

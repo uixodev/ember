@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Gem } from './Gem';
 import { RARITIES, type Collection, type Rarity } from './collection';
-import { BREW_GEMS, FAMILIES, MAX_POTIONS, POTIONS, POTION_KINDS, autoPicks, brewResult, gemAvailable, rarityIndex, type PotionKind } from './potions';
+import { BREW_GEMS, MAX_POTIONS, POTIONS, POTION_KINDS, autoPicks, brewResult, gemAvailable, rarityIndex, recipeSwatchIds, type PotionKind } from './potions';
 import { PALETTES, type PaletteId } from './palettes';
 
 /** A potion flask: the liquid is the potion's own colour, or the gem's colour for a chameleon. The glow shows how strong it is. */
@@ -96,7 +96,7 @@ export function PotionsScreen({ collection, onBrew, onClose }: {
                   <b>{info.name}</b>
                   <small>{info.blurb(result?.power ?? 0)}</small>
                   <span className="pt-need" aria-label={`Needs ${info.recipe}`}>
-                    {FAMILIES[info.family].ids.slice(0, 6).map((id) => <i key={id} style={{ background: PALETTES[id].swatch }} />)}
+                    {recipeSwatchIds(info.rule).map((id) => <i key={id} style={{ background: PALETTES[id].swatch }} />)}
                     <em>{info.recipe}</em>
                   </span>
                 </div>

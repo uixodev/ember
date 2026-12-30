@@ -25,11 +25,37 @@ describe('recipes', () => {
     expect(brewResult('chameleon', ['silver:legendary', 'sky:rare', 'lava:common'])).toEqual({ power: 4, color: 'sky' });
     expect(brewResult('heat', ['sky:common', 'sky:common', 'sky:common'])).toBeNull();
   });
-  it('picks gems for you: the best of the family, then the cheapest others', () => {
+  it('picks the cheapest gems that fit, so rare ones are kept', () => {
     const c = col({ 'lava:common': 1, 'gold:epic': 1, 'crimson:rare': 1, 'sky:common': 2, 'mint:legendary': 1 });
-    expect(autoPicks(c, 'heat')).toEqual(['gold:epic', 'crimson:rare', 'lava:common']);
+    expect(autoPicks(c, 'heat')).toEqual(['lava:common', 'crimson:rare', 'sky:common']);
     expect(autoPicks(c, 'gift')).toBeNull();
     expect(autoPicks(c, 'chameleon')).toBeNull();
+  });
+});
+
+describe('more recipes', () => {
+  it('rainbow wants three families, same wants one colour, bright wants two epic or better', () => {
+    expect(fits('lucky', ['lava:common', 'sky:common', 'mint:common'])).toBe(true);
+    expect(fits('lucky', ['lava:common', 'gold:common', 'mint:common'])).toBe(false);
+    expect(fits('fireworks', ['lava:common', 'lava:rare', 'lava:epic'])).toBe(true);
+    expect(fits('fireworks', ['lava:common', 'gold:common', 'lava:common'])).toBe(false);
+    expect(fits('golden', ['lava:epic', 'sky:legendary', 'sky:common'])).toBe(true);
+    expect(fits('golden', ['lava:epic', 'sky:rare', 'sky:common'])).toBe(false);
+    expect(fits('time', ['sky:common', 'blue:common', 'teal:common'])).toBe(true);
+    expect(fits('time', ['sky:common', 'blue:common', 'lava:common'])).toBe(false);
+  });
+  it('picks gems for them too', () => {
+    const c = col({ 'lava:common': 1, 'sky:rare': 1, 'mint:uncommon': 1, 'pink:common': 3, 'silver:epic': 1, 'gold:legendary': 1 });
+    expect(autoPicks(c, 'lucky')).toHaveLength(3);
+    expect(autoPicks(c, 'fireworks')).toEqual(['pink:common', 'pink:common', 'pink:common']);
+    expect(autoPicks(c, 'golden')).toEqual(['silver:epic', 'gold:legendary', 'lava:common']);
+    expect(autoPicks(col({ 'lava:common': 2 }), 'fireworks')).toBeNull();
+  });
+  it('golden flame dyes gold, moonlight glows, lucky is a flag', () => {
+    expect(usePotion({ id: 'a', kind: 'golden', color: 'sky', power: 3 }, {}, 0, 300, 0).effects.tint).toEqual({ color: 'gold', until: 60 * H });
+    expect(usePotion({ id: 'a', kind: 'moonlight', color: 'sky', power: 0 }, {}, 0, 300, 0).effects.glow).toBe(12 * H);
+    expect(usePotion({ id: 'a', kind: 'lucky', color: 'sky', power: 0 }, {}, 0, 300, 0).effects.lucky).toBe(true);
+    expect(usePotion({ id: 'a', kind: 'chatter', color: 'sky', power: 2 }, {}, 0, 300, 0).chat).toBe(6);
   });
 });
 
