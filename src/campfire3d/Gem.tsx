@@ -14,7 +14,7 @@ function shade(hex: string, amount: number): string {
 
 let gemCount = 0;
 
-const SCALE: Record<Rarity, number> = { common: 0.8, uncommon: 0.88, rare: 0.96, epic: 1, legendary: 1.04 };
+const SCALE: Record<Rarity, number> = { common: 0.8, uncommon: 0.88, rare: 0.96, epic: 1, legendary: 0.72 };
 
 /**
  * A stone in the colour of a fire, cut in the shape of that colour. The cut shows the rarity: a rough stone, a polished one,
@@ -62,9 +62,24 @@ export function Gem({ color, rarity, size = 40, dim = false }: { color: string; 
   const settingPath = `M${fmt(outline, 1.13).join('L')}Z`;
   // the claws of a setting sit at four spread-out corners
   const claws = [0, 1, 2, 3].map((q) => outline[Math.floor((q / 4) * n)]);
+
+  // legendary: a bright four-point star circles the stone on a tilted orbit, passing behind it and then in front
+  const ORBIT = 'M4.200 17a11.800 5 0 1 0 23.600 0a11.800 5 0 1 0 -23.600 0Z';
+  const orbitLayer = (front: boolean) => (
+    <g transform="rotate(-24 16 17)" clipPath={`url(#${id}${front ? 'f' : 'b'})`}>
+      <path d={ORBIT} fill="none" stroke="#fff" strokeWidth=".7" strokeDasharray="1.600 1.600" opacity={front ? 0.85 : 0.45} />
+      {[0, 1, 2, 3].map((k) => (
+        <path key={k} d="M0-1L.18-.18L1 0L.18.18L0 1L-.18.18L-1 0L-.18-.18Z" transform={`scale(${[3.400, 2.500, 1.800, 1.200][k]})`} fill={['#fff', '#FFE3F2', '#C9E4FF', '#C9F5E8'][k]} opacity={[1, 0.8, 0.6, 0.4][k]}>
+          <animateMotion dur="3.600s" begin={`${-k * 0.16}s`} repeatCount="indefinite" path={ORBIT} />
+        </path>
+      ))}
+    </g>
+  );
   return (
     <svg className={`gem gem-${rarity}${dim ? ' dim' : ''}`} width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
       <defs>
+        <clipPath id={`${id}b`}><rect x="-10" y="-10" width="60" height="27" /></clipPath>
+        <clipPath id={`${id}f`}><rect x="-10" y="17" width="60" height="30" /></clipPath>
         <clipPath id={`${id}c`}><path d={outlinePath} /></clipPath>
         {rarity === 'legendary' && !dim && (
           <linearGradient id={id} x1="0" y1="0" x2="1" y2="1" spreadMethod="repeat">
@@ -75,6 +90,7 @@ export function Gem({ color, rarity, size = 40, dim = false }: { color: string; 
         <radialGradient id={`${id}h`} cx=".5" cy=".5" r=".5"><stop offset="0" stopColor="#fff" stopOpacity=".95" /><stop offset=".55" stopColor="#fff" stopOpacity=".25" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></radialGradient>
       </defs>
       {(rarity === 'epic' || rarity === 'legendary') && !dim && <circle cx="16" cy="17" r="15" fill={base} opacity=".28" />}
+      {rarity === 'legendary' && !dim && orbitLayer(false)}
       <g transform={`translate(16 17) scale(${SCALE[rarity]}) translate(-16 -17)`}>
         {rarity === 'epic' && <path d={settingPath} fill="none" stroke={gold} strokeWidth="2.600" strokeLinejoin="round" />}
         {rarity === 'rare' && !dim && <path d={settingPath} fill="none" stroke={shade(base, 0.6)} strokeWidth="1" strokeLinejoin="round" opacity=".85" />}
@@ -101,14 +117,10 @@ export function Gem({ color, rarity, size = 40, dim = false }: { color: string; 
             {rarity === 'legendary' && <rect x="0" y="0" width="32" height="32" fill={`url(#${id})`} opacity=".3" />}
           </g>
         )}
-        {rarity === 'legendary' && !dim && [0, 1, 2, 3, 4].map((k) => (
-          <circle key={k} r={1.9 - k * 0.3} fill={['#fff', '#FFE3F2', '#D9C6FF', '#A9DCFF', '#B4F5E4'][k]} opacity={1 - k * 0.17}>
-            <animateMotion dur="3.200s" begin={`${-k * 0.07}s`} repeatCount="indefinite" path={`M${outer.join('L')}Z`} />
-          </circle>
-        ))}
         <path d={outlinePath} fill="none" stroke={rarity === 'legendary' && !dim ? `url(#${id})` : edge} strokeWidth={rarity === 'legendary' ? 1.6 : rough ? 0.9 : 1.2} strokeLinejoin="round" opacity={rough ? 0.8 : 1} />
         {rarity === 'epic' && claws.map((c, i) => <circle key={i} cx={16 + c[0] * 13 * 1.13} cy={17 - c[1] * 13 * 1.13} r="1.500" fill={gold} stroke={dim ? '#3B3590' : '#fff'} strokeWidth=".5" />)}
       </g>
+      {rarity === 'legendary' && !dim && orbitLayer(true)}
       {!dim && (rarity === 'rare' || rarity === 'epic') && <path d="M27 2.500v5M24.500 5h5" stroke="#fff" strokeWidth="1.500" strokeLinecap="round" />}
       {!dim && (rarity === 'epic' || rarity === 'legendary') && <path d="M4 22v4M2 24h4" stroke="#fff" strokeWidth="1.400" strokeLinecap="round" />}
     </svg>
