@@ -1031,15 +1031,12 @@ button.c3-line { padding: 0; min-height: 28px; margin: 0; }
 .op-switch[aria-checked="true"] i { transform: translateX(22px); }
 .op-note { margin: 2px 0 6px; font: 500 12px/1.35 var(--font); opacity: .62; }
 @media (prefers-reduced-motion: reduce) { .op-switch, .op-switch i { transition: none; } }
-/* on a desktop the potion bag is one more slot at the end of the wood dock; the potions open in a row above it */
-.c3-bag-slot { display: none; }
+/* on a desktop the potions stand in the dock itself, right next to the wood, as many as you have; on a phone they stay in the bag */
+.c3-shelf { display: none; }
 @media (min-width: 900px) {
-  .c3-bag-slot { display: grid; width: 82px; }
-  .c3-bag-slot.on { background: #8C7BFF; border-color: #8C7BFF; }
-  .c3-bag-slot.on > span:last-child { color: #fff; }
-  .c3-inv { left: 50%; right: auto; transform: translateX(-50%); bottom: calc(var(--c3-bottom, 220px) + 2px); display: flex; justify-items: unset; }
-  .c3-inv-btn { display: none; }
-  .c3-rack { display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; }
-  .c3-rack-label { padding: 0 6px 0 4px; white-space: nowrap; }
-  .c3-flask { width: 44px; height: 44px; }
+  .c3-shelf { display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, 48px); gap: 6px; align-content: center; padding-left: 8px; margin-left: 2px; border-left: 1px solid var(--glass-line); }
+  .c3-shelf:has(> :only-child) { grid-template-rows: 48px; }
+  .c3-shelf .c3-flask { width: 48px; height: 48px; }
+  .c3-inv { display: none; }
+  .c3-dock .c3-slot { align-content: center; }
 }

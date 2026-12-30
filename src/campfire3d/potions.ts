@@ -32,7 +32,7 @@ export const POTIONS: Record<PotionKind, PotionInfo> = {
 
 export interface Potion { id: string; kind: PotionKind; /** The colour of the best gem that went in. */ color: PaletteId; /** 0 (common) to 4 (legendary): how strong. */ power: number }
 
-export const MAX_POTIONS = 5;
+export const MAX_POTIONS = 10;
 
 /** Flux a potion burns before the gems' strength is counted, and the extra flux for each step of power. */
 const BASE_FLUX: Record<PotionKind, number> = { heat: 3, everwarm: 4, gift: 4, chameleon: 3, treat: 3, lucky: 4, fireworks: 2, moonlight: 3, golden: 6, time: 5, ashes: 5, chatter: 3 };

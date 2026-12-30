@@ -33,7 +33,7 @@ export function PotionGuide({ onOpenGems, onClose }: { onOpenGems: () => void; o
     },
     {
       h: 'Use it', art: <><PotionBottle kind="heat" color="lava" power={1} size={42} /><span className="pg-op">→</span><span className="pg-fire" aria-hidden="true">🔥</span></>,
-      t: `Potions wait in the bag button on the right, which holds ${MAX_POTIONS}. Open it and drag a flask onto a fire.`,
+      t: `Potions wait next to the wood, up to ${MAX_POTIONS} at a time (on a phone, in the bag button on the right). Drag a flask onto a fire.`,
     },
   ];
 
