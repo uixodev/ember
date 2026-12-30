@@ -1,89 +1,64 @@
-import { useMemo, useState } from 'react';
 import { Gem } from './Gem';
 import { FluxIcon } from './FluxIcon';
 import { PotionBottle } from './PotionBottle';
-import { RARITIES, type Collection, type Rarity } from './collection';
-import { BREW_GEMS, MAX_POTIONS, OVERCHARGE_FLUX, brewCost, POTIONS, POTION_KINDS, brewResult, gemAvailable, rarityIndex, type PotionKind } from './potions';
+import { type Collection, type Rarity } from './collection';
+import { BREW_GEMS, MAX_POTIONS, OVERCHARGE_FLUX, POTIONS, POTION_KINDS, brewCost, brewResult, type PotionKind } from './potions';
 import { PALETTES, type PaletteId } from './palettes';
 
-/** The cauldron: put three gems in, choose a potion, brew it. The best gem sets how strong it is. */
-export function Cauldron({ collection, onBrew }: {
+/**
+ * The crafting field, pinned to the bottom of the Gems screen. Drag gems into it from anywhere on the screen; when the
+ * three gems make a potion it shows up here, and a tap takes it out. The best gem sets how strong it is.
+ */
+export function CraftField({ collection, picks, over, hot, onOver, onTake, onBrew }: {
   collection: Collection;
+  /** The gems in the field, as `colour:rarity`. */
+  picks: string[];
+  over: boolean;
+  /** A gem is being dragged: light the field up. */
+  hot: boolean;
+  onOver: (v: boolean) => void;
+  /** Take the gem in this slot back out. */
+  onTake: (slot: number) => void;
   onBrew: (kind: PotionKind, picks: string[], overcharge: boolean) => void;
 }) {
-  const [picks, setPicks] = useState<string[]>([]);
-  const [over, setOver] = useState(false);
-  const stacks = useMemo(() => Object.keys(collection.gems)
-    .filter((k) => gemAvailable(collection, k) > 0)
-    .sort((a, b) => rarityIndex(b.split(':')[1] as Rarity) - rarityIndex(a.split(':')[1] as Rarity) || a.localeCompare(b)), [collection]);
-  const left = (k: string) => gemAvailable(collection, k) - picks.filter((p) => p === k).length;
   const full = collection.potions.length >= MAX_POTIONS;
-
+  const options = picks.length === BREW_GEMS ? POTION_KINDS.filter((k) => brewResult(k, picks)) : [];
   return (
-    <div className="pt-bench">
-        <p className="cl-note">Tap {BREW_GEMS} gems below to put them in the cauldron: the potions they make appear under it. The best gem sets how strong it is, and brewing burns flux.</p>
-
-        <div className="pt-slots" aria-label="Cauldron">
-          {Array.from({ length: BREW_GEMS }, (_, i) => {
-            const k = picks[i];
-            const [col, rar] = k ? k.split(':') : ['', ''];
-            return (
-              <button key={i} type="button" className={`pt-slot${k ? ' full' : ''}`} aria-label={k ? `Take the ${rar} ${PALETTES[col as PaletteId]?.name} gem out` : 'Empty slot'} disabled={!k} onClick={() => setPicks((p) => p.filter((_, j) => j !== i))}>
-                {k ? <Gem color={col} rarity={rar as Rarity} size={46} /> : <span className="pt-plus">+</span>}
-              </button>
-            );
-          })}
-        </div>
-
-        <h3 className="pt-h">Your gems</h3>
-        {stacks.length === 0 ? <p className="cl-note">No gems yet. Feed a fire with wood and they drop on the ground: tap them to pick them up.</p> : (
-          <div className="pt-stacks">
-            {stacks.map((k) => {
-              const [col, rar] = k.split(':');
-              const n = left(k);
+    <section className={`cf${hot ? ' hot' : ''}`} data-cauldron aria-label="Crafting field">
+      <div className="cf-slots">
+        {Array.from({ length: BREW_GEMS }, (_, i) => {
+          const k = picks[i];
+          const [col, rar] = k ? k.split(':') : ['', ''];
+          return (
+            <button key={i} type="button" className={`cf-slot${k ? ' full' : ''}`} aria-label={k ? `Take the ${rar} ${PALETTES[col as PaletteId]?.name} gem out` : 'Empty slot'} disabled={!k} onClick={() => onTake(i)}>
+              {k ? <Gem color={col} rarity={rar as Rarity} size={36} /> : <span className="pt-plus">+</span>}
+            </button>
+          );
+        })}
+      </div>
+      <div className="cf-out">
+        {picks.length < BREW_GEMS && <p>Drag {BREW_GEMS - picks.length} {BREW_GEMS - picks.length === 1 ? 'gem' : 'gems'} here to craft a potion.</p>}
+        {picks.length === BREW_GEMS && !options.length && <p>These gems make no potion. See the Potions guide for recipes.</p>}
+        {full && options.length > 0 && <p>Your bag is full. Use a potion first.</p>}
+        {options.length > 0 && !full && (
+          <div className="cf-opts">
+            {options.map((kind) => {
+              const r = brewResult(kind, picks)!;
+              const power = Math.min(4, r.power + (over ? 1 : 0));
+              const cost = brewCost(kind, r.power, over && power > r.power);
+              const short = collection.flux < cost;
               return (
-                <button key={k} type="button" className="pt-stack" disabled={n <= 0 || picks.length >= BREW_GEMS} aria-label={`${RARITIES.find((r) => r.id === rar)?.name} ${PALETTES[col as PaletteId]?.name} gem, ${n} left. Put in the cauldron.`} onClick={() => setPicks((p) => [...p, k])}>
-                  <Gem color={col} rarity={rar as Rarity} size={36} dim={n <= 0} />
-                  <b>{n}</b>
+                <button key={kind} type="button" className="cf-opt" disabled={short} aria-label={`Take the ${POTIONS[kind].name} potion for ${cost} flux`} onClick={() => onBrew(kind, picks, over)}>
+                  <PotionBottle kind={kind} color={r.color} power={power} size={44} />
+                  <b>{POTIONS[kind].name}</b>
+                  <span>{cost} <FluxIcon size={12} /></span>
                 </button>
               );
             })}
           </div>
         )}
-
-        <label className="pt-over">
-          <input type="checkbox" checked={over} onChange={(e) => setOver(e.target.checked)} />
-          <span><b>Overcharge</b> +1 strength for {OVERCHARGE_FLUX} more <FluxIcon size={14} /></span>
-        </label>
-        <h3 className="pt-h">You can brew</h3>
-        {full && <p className="cl-note">Your bag is full. Use a potion first.</p>}
-        {(() => {
-          const options = POTION_KINDS.filter((kind) => brewResult(kind, picks));
-          if (picks.length < BREW_GEMS) return <p className="cl-note">Put {BREW_GEMS} gems in the cauldron to see which potions they make. The recipes are in the Potions guide.</p>;
-          if (!options.length) return <p className="cl-note">These gems do not make any potion. Try other ones: the recipes are in the Potions guide.</p>;
-          return (
-            <div className="pt-recipes">
-              {options.map((kind) => {
-                const info = POTIONS[kind];
-                const result = brewResult(kind, picks)!;
-                const power = Math.min(4, result.power + (over ? 1 : 0));
-                const cost = brewCost(kind, result.power, over && power > result.power);
-                return (
-                  <div key={kind} className="pt-recipe ready">
-                    <PotionBottle kind={kind} color={result.color} power={power} />
-                    <div className="pt-recipe-text">
-                      <b>{info.name}</b>
-                      <small>{info.blurb(power)}</small>
-                    </div>
-                    <div className="pt-recipe-btns">
-                      <button type="button" className="pt-mini go" disabled={full || collection.flux < cost} onClick={() => { onBrew(kind, picks, over); setPicks([]); }}>{collection.flux < cost ? <>Needs {cost} <FluxIcon size={14} /></> : <>Brew · {cost} <FluxIcon size={14} /></>}</button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          );
-        })()}
-    </div>
+        <label className="cf-over"><input type="checkbox" checked={over} onChange={(e) => onOver(e.target.checked)} /><span>Overcharge: +1 strength for {OVERCHARGE_FLUX} more <FluxIcon size={12} /></span></label>
+      </div>
+    </section>
   );
 }

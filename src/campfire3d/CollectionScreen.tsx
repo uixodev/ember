@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Cauldron } from './Cauldron';
+import { CraftField } from './Cauldron';
 import { FluxIcon } from './FluxIcon';
 import { Gem } from './Gem';
 import { FUSE, FUSE_COUNT, RARITIES, availableGems, bestRarity, distinctGemColors, gemCount, gemsOfColor, type Collection, type Rarity } from './collection';
-import { MAX_POTIONS, type PotionKind } from './potions';
+import { BREW_GEMS, MAX_POTIONS, type PotionKind } from './potions';
 import { PALETTE_IDS, PALETTES, type PaletteId } from './palettes';
 
 /** The gems you have collected: one slot for each fire colour. Tap a slot to see how many of each kind. */
@@ -15,6 +15,9 @@ export function CollectionScreen({ collection, onGround = 0, onFuse, onBrew, onC
   onBrew: (kind: PotionKind, picks: string[], overcharge: boolean) => void;
   onClose: () => void;
 }) {
+  /** Gems waiting in the crafting field, as `colour:rarity`. */
+  const [picks, setPicks] = useState<string[]>([]);
+  const [over, setOver] = useState(false);
   const [color, setColor] = useState<PaletteId | null>(null);
   /** The gem picked up by a tap, waiting for a partner. */
   const [picked, setPicked] = useState<{ rarity: Rarity; i: number } | null>(null);
@@ -63,7 +66,7 @@ export function CollectionScreen({ collection, onGround = 0, onFuse, onBrew, onC
           <div className="cl-detail" ref={detailRef}>
             <b>{PALETTES[color].name}</b>
             {[...RARITIES].reverse().map((r) => {
-              const n = availableGems(collection, color, r.id);
+              const n = availableGems(collection, color, r.id) - picks.filter((k) => k === `${color}:${r.id}`).length;
               const f = r.id === 'legendary' ? null : FUSE[r.id];
               if (!n && !gemCount(collection, color, r.id)) return null;
               return (
@@ -76,11 +79,11 @@ export function CollectionScreen({ collection, onGround = 0, onFuse, onBrew, onC
                   <div className="cl-stack">
                     {n === 0 && <em>none left</em>}
                     {Array.from({ length: Math.min(n, 8) }, (_, i) => {
-                      const live = drag?.rarity === r.id;
+                      const live = drag?.rarity === r.id && !!f;
                       const isSrc = (drag?.rarity === r.id && drag.i === i) || (picked?.rarity === r.id && picked.i === i);
                       return (
                         <button key={i} type="button" data-slot={`${r.id}:${i}`} className={`cl-pc${isSrc ? ' lift' : ''}${live && !isSrc && f && n >= FUSE_COUNT ? ' target' : ''}`} aria-label={`${r.name} ${PALETTES[color].name} gem ${i + 1}`}
-                          onPointerDown={(e) => { if (!f) return; dragRef.current = { rarity: r.id, i, sx: e.clientX, sy: e.clientY, moved: false }; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); }}
+                          onPointerDown={(e) => { dragRef.current = { rarity: r.id, i, sx: e.clientX, sy: e.clientY, moved: false }; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); }}
                           onPointerMove={(e) => {
                             const d = dragRef.current; if (!d) return;
                             if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 8) d.moved = true;
@@ -90,9 +93,11 @@ export function CollectionScreen({ collection, onGround = 0, onFuse, onBrew, onC
                             const d = dragRef.current; dragRef.current = null;
                             if (!d || !d.moved) return;
                             setDrag(null); setPicked(null); justDragged.current = true; window.setTimeout(() => { justDragged.current = false; }, 0);
-                            const over = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-slot]') as HTMLElement | null;
+                            const under = document.elementFromPoint(e.clientX, e.clientY);
+                            if (under?.closest('[data-cauldron]')) { if (picks.length < BREW_GEMS) setPicks((p) => [...p, `${color}:${d.rarity}`]); return; }
+                            const over = under?.closest('[data-slot]') as HTMLElement | null;
                             const [rr, ii] = (over?.dataset.slot ?? '').split(':');
-                            if (rr === d.rarity && Number(ii) !== d.i) onFuse(color, d.rarity);
+                            if (f && rr === d.rarity && Number(ii) !== d.i) onFuse(color, d.rarity);
                           }}
                           onPointerCancel={() => { dragRef.current = null; setDrag(null); }}
                           onClick={() => {
@@ -109,13 +114,12 @@ export function CollectionScreen({ collection, onGround = 0, onFuse, onBrew, onC
                 </div>
               );
             })}
-            <p className="cl-tip">{picked || drag ? 'Now drop it on another gem of the same kind.' : 'Drag a gem onto another of the same kind (or tap one, then the other).'}</p>
+            <p className="cl-tip">{picked || drag ? 'Drop it on another gem of the same kind to fuse, or into the crafting field below.' : 'Drag a gem onto another of the same kind to fuse them (or tap one, then the other). Drag a gem into the crafting field to craft a potion.'}</p>
           </div>
         )}
         {drag && color && <div className="cl-ghost" style={{ transform: `translate(${drag.x - 24}px, ${drag.y - 24}px)` }}><Gem color={color} rarity={drag.rarity} size={48} /></div>}
-        <h3 className="pt-h cl-brewh">Brew potions</h3>
-        <Cauldron collection={collection} onBrew={onBrew} />
       </div>
+      <CraftField collection={collection} picks={picks} over={over} hot={!!drag} onOver={setOver} onTake={(i) => setPicks((p) => p.filter((_, j) => j !== i))} onBrew={(kind, k, o) => { onBrew(kind, k, o); setPicks([]); }} />
     </div>
   );
 }
