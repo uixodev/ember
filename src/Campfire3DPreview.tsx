@@ -537,8 +537,8 @@ export default function Campfire3DPreview() {
   };
 
   // potions: brewed from gems in the cauldron, dragged from the rack onto a fire
-  const doBrew = (kind: PotionKind, picks: string[], overcharge: boolean) => {
-    const r = brew(collection, kind, picks, `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, overcharge);
+  const doBrew = (kind: PotionKind, picks: string[]) => {
+    const r = brew(collection, kind, picks, `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`);
     if (!r) { play('error'); return; }
     setCollection(r.collection);
     play('ignite');

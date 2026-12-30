@@ -2,37 +2,29 @@ import { Gem } from './Gem';
 import { FluxIcon } from './FluxIcon';
 import { PotionBottle } from './PotionBottle';
 import { type Collection, type Rarity } from './collection';
-import { BREW_GEMS, MAX_POTIONS, OVERCHARGE_FLUX, POTIONS, brewCost, brewResult, type PotionKind } from './potions';
+import { BREW_GEMS, MAX_POTIONS, POTIONS, brewCost, brewResult, type PotionKind } from './potions';
 import { PALETTES, type PaletteId } from './palettes';
 
 /**
  * The crafting field, pinned to the bottom of the Gems screen. Drag gems into it from anywhere on the screen; when the
  * three gems make a potion it shows up here, and a tap takes it out. The best gem sets how strong it is.
  */
-export function CraftField({ collection, picks, over, hot, onOver, onTake, onBrew }: {
+export function CraftField({ collection, picks, hot, onTake, onBrew }: {
   collection: Collection;
   /** The gems in the field, as `colour:rarity`. */
   picks: string[];
-  over: boolean;
   /** A gem is being dragged: light the field up. */
   hot: boolean;
-  onOver: (v: boolean) => void;
   /** Take the gem in this slot back out. */
   onTake: (slot: number) => void;
-  onBrew: (kind: PotionKind, picks: string[], overcharge: boolean) => void;
+  onBrew: (kind: PotionKind, picks: string[]) => void;
 }) {
   const full = collection.potions.length >= MAX_POTIONS;
   const r = picks.length === BREW_GEMS ? brewResult(picks) : null;
   const kind = r?.kind ?? null;
-  const power = r ? Math.min(4, r.power + (over ? 1 : 0)) : 0;
-  const cost = kind && r ? brewCost(kind, r.power, over && power > r.power) : 0;
+  const power = r?.power ?? 0;
+  const cost = kind ? brewCost(kind, power) : 0;
   const short = collection.flux < cost;
-  const hint = picks.length < BREW_GEMS
-    ? `Drag ${BREW_GEMS - picks.length} more ${BREW_GEMS - picks.length === 1 ? 'gem' : 'gems'} into the field`
-    : full ? 'Your bag is full. Use a potion first.'
-    : !kind ? 'These gems make nothing'
-    : short ? `${POTIONS[kind].name} needs ${cost} flux, you have ${collection.flux}`
-    : `Tap the potion to take the ${POTIONS[kind].name}`;
   return (
     <section className={`cf${hot ? ' hot' : ''}`} data-cauldron aria-label="Crafting field">
       <div className="cf-row">
@@ -46,14 +38,8 @@ export function CraftField({ collection, picks, over, hot, onOver, onTake, onBre
           );
         })}
         <span className="cf-arrow" aria-hidden="true">→</span>
-        <button type="button" className={`cf-slot cf-res${kind ? ' full' : ''}`} disabled={!kind || full || short} aria-label={kind ? `Take the ${POTIONS[kind].name} potion for ${cost} flux` : 'Potion'} onClick={() => kind && onBrew(kind, picks, over)}>
+        <button type="button" className={`cf-slot cf-res${kind ? ' full' : ''}`} disabled={!kind || full || short} aria-label={kind ? `Take the ${POTIONS[kind].name} potion for ${cost} flux` : 'Potion'} onClick={() => kind && onBrew(kind, picks)}>
           {kind && r ? <><PotionBottle kind={kind} color={r.color} power={power} size={46} /><i>{cost} <FluxIcon size={11} /></i></> : <span className="pt-plus">?</span>}
-        </button>
-      </div>
-      <div className="cf-foot">
-        <p>{hint}</p>
-        <button type="button" className={`cf-over${over ? ' on' : ''}`} aria-pressed={over} onClick={() => onOver(!over)}>
-          <FluxIcon size={14} /> Overcharge <small>+1 for {OVERCHARGE_FLUX}</small>
         </button>
       </div>
     </section>

@@ -3,7 +3,7 @@ import { FluxIcon } from './FluxIcon';
 import { Gem } from './Gem';
 import { PotionBottle } from './PotionBottle';
 import { FLUX_FOR, RARITIES } from './collection';
-import { BREW_GEMS, MAX_POTIONS, OVERCHARGE_FLUX, POTIONS, POTION_BY_VALUE, VALUE_EXAMPLES, brewCost, heatBoost } from './potions';
+import { BREW_GEMS, MAX_POTIONS, POTIONS, POTION_BY_VALUE, VALUE_EXAMPLES, brewCost, heatBoost } from './potions';
 
 /** How gems, flux and potions work, and the book of every recipe. Nothing is made here: fusing and crafting are in the Gems screen. */
 export function PotionGuide({ onOpenGems, onClose }: { onOpenGems: () => void; onClose: () => void }) {
@@ -29,7 +29,7 @@ export function PotionGuide({ onOpenGems, onClose }: { onOpenGems: () => void; o
     },
     {
       h: 'Craft', art: <><Gem color="lava" rarity="rare" size={30} /><Gem color="pink" rarity="common" size={30} /><Gem color="sky" rarity="common" size={30} /><span className="pg-op">→</span><PotionBottle kind="lucky" color="lava" power={2} size={42} /></>,
-      t: `In Gems, drag ${BREW_GEMS} gems into the crafting field at the bottom. The three gems' rarities add up to one particular potion (see Recipes below): it appears next to the field, and a tap takes it. Colours do not matter for the recipe. Overcharge adds a step of strength for ${OVERCHARGE_FLUX} more flux.`,
+      t: `In Gems, drag ${BREW_GEMS} gems into the crafting field at the bottom. The three gems' rarities add up to one particular potion (see Recipes below): it appears next to the field, and a tap takes it. Colours do not matter for the recipe.`,
     },
     {
       h: 'Use it', art: <><PotionBottle kind="heat" color="lava" power={1} size={42} /><span className="pg-op">→</span><span className="pg-fire" aria-hidden="true">🔥</span></>,

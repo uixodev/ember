@@ -12,12 +12,11 @@ export function CollectionScreen({ collection, onGround = 0, onFuse, onBrew, onC
   /** Gems lying on the ground that you have not picked up yet. */
   onGround?: number;
   onFuse: (color: string, rarity: Rarity) => void;
-  onBrew: (kind: PotionKind, picks: string[], overcharge: boolean) => void;
+  onBrew: (kind: PotionKind, picks: string[]) => void;
   onClose: () => void;
 }) {
   /** Gems waiting in the crafting field, as `colour:rarity`. */
   const [picks, setPicks] = useState<string[]>([]);
-  const [over, setOver] = useState(false);
   const [color, setColor] = useState<PaletteId | null>(null);
   /** The gem picked up by a tap, waiting for a partner. */
   const [picked, setPicked] = useState<{ rarity: Rarity; i: number } | null>(null);
@@ -119,7 +118,7 @@ export function CollectionScreen({ collection, onGround = 0, onFuse, onBrew, onC
         )}
         {drag && color && <div className="cl-ghost" style={{ transform: `translate(${drag.x - 24}px, ${drag.y - 24}px)` }}><Gem color={color} rarity={drag.rarity} size={48} /></div>}
       </div>
-      <CraftField collection={collection} picks={picks} over={over} hot={!!drag} onOver={setOver} onTake={(i) => setPicks((p) => p.filter((_, j) => j !== i))} onBrew={(kind, k, o) => { onBrew(kind, k, o); setPicks([]); }} />
+      <CraftField collection={collection} picks={picks} hot={!!drag} onTake={(i) => setPicks((p) => p.filter((_, j) => j !== i))} onBrew={(kind, k) => { onBrew(kind, k); setPicks([]); }} />
     </div>
   );
 }

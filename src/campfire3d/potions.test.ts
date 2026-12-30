@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptyCollection } from './collection';
-import { POTION_BY_VALUE, POTION_KINDS, VALUE_EXAMPLES, brew, brewResult, potionFor, coolingElapsed, shownColor, usePotion, MAX_POTIONS, OVERCHARGE_FLUX, brewCost, type Potion } from './potions';
+import { POTION_BY_VALUE, POTION_KINDS, VALUE_EXAMPLES, brew, brewResult, potionFor, coolingElapsed, shownColor, usePotion, MAX_POTIONS, brewCost, type Potion } from './potions';
 
 const col = (gems: Record<string, number>, flux = 99) => ({ ...emptyCollection(), gems, flux });
 const H = 3_600_000;
@@ -111,15 +111,5 @@ describe('flux', () => {
   });
   it('will not brew without enough flux', () => {
     expect(brew(col(gems, brewCost('heat', 1) - 1), 'heat', picks, 'p')).toBeNull();
-  });
-  it('overcharging makes it one step stronger for extra flux, up to the top', () => {
-    const c = col(gems, 20);
-    const plain = brew(c, 'heat', picks, 'a')!, over = brew(c, 'heat', picks, 'b', true)!;
-    expect(over.potion.power).toBe(plain.potion.power + 1);
-    expect(plain.collection.flux - over.collection.flux).toBe(OVERCHARGE_FLUX);
-    const top = ['lava:legendary', 'sky:legendary', 'pink:epic'];
-    const max = brew(col({ 'lava:legendary': 1, 'sky:legendary': 1, 'pink:epic': 1 }, 99), 'golden', top, 'm', true)!;
-    expect(max.potion.power).toBe(4);
-    expect(max.collection.flux).toBe(99 - brewCost('golden', 4));
   });
 });
