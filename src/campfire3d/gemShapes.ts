@@ -85,3 +85,20 @@ export function gemOutline(color: string): Pt[] {
   if (!o) { o = fit(SHAPES[id]()); cache.set(id, o); }
   return o;
 }
+
+const hash = (s: string): number => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) / 4294967295; };
+
+/** The same cut, but as a rough, chipped stone that has not been polished: extra corners nudged in and out, always the same for a colour. */
+export function roughOutline(color: string): Pt[] {
+  const o = gemOutline(color);
+  const seed = hash(color) * 100;
+  const out: Pt[] = [];
+  for (let i = 0; i < o.length; i++) {
+    const a = o[i], b = o[(i + 1) % o.length];
+    const k = 1 - 0.07 * (0.5 + 0.5 * Math.sin(i * 2.1 + seed));
+    out.push([a[0] * k, a[1] * k]);
+    const m = 1 - 0.1 * (0.5 + 0.5 * Math.sin(i * 3.7 + seed * 1.3)) - 0.03;
+    out.push([(a[0] + b[0]) / 2 * m, (a[1] + b[1]) / 2 * m]);
+  }
+  return out;
+}

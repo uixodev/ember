@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { PALETTES, type PaletteId } from './palettes';
 import type { Rarity } from './collection';
-import { gemOutline } from './gemShapes';
+import { gemOutline, roughOutline } from './gemShapes';
 
 /** Mix a #RRGGBB colour toward white (amount > 0) or black (amount < 0). */
 function shade(hex: string, amount: number): string {
@@ -17,29 +17,33 @@ let gemCount = 0;
 const SCALE: Record<Rarity, number> = { common: 0.8, uncommon: 0.88, rare: 0.96, epic: 1, legendary: 1.04 };
 
 /**
- * A cut diamond in the colour of a fire. Every rarity is the same brilliant cut with a white edge, so the colour is
- * always easy to read. The rarity shows in the size, the sparkles, a glow, and for a legendary one a shimmering
+ * A stone in the colour of a fire, cut in the shape of that colour. The cut shows the rarity: a rough stone, a polished one,
+ * a faceted one with a shine, then gold-set stones, and for a legendary one an orbiting ring and a shimmering
  * rainbow edge that moves around the stone.
  */
 export function Gem({ color, rarity, size = 40, dim = false }: { color: string; rarity: Rarity; size?: number; dim?: boolean }) {
   const base = PALETTES[color as PaletteId]?.swatch ?? '#9FB0D0';
-  const light_ = (c: string) => shade(c, 0.55);
   const [id] = useState(() => `gem${gemCount++}`);
   const f = (c: string) => (dim ? '#2C2778' : c);
   const edge = dim ? '#3B3590' : '#fff';
-  const stars = rarity === 'common' ? 0 : rarity === 'uncommon' ? 1 : rarity === 'rare' ? 2 : rarity === 'epic' ? 3 : 4;
-  const outline = gemOutline(color);
-  const fmt = (pts: [number, number][]) => pts.map(([x, y]) => `${(16 + x * 13).toFixed(2)} ${(17 - y * 13).toFixed(2)}`);
+  const rough = rarity === 'common';
+  const outline = rough ? roughOutline(color) : gemOutline(color);
+  const fmt = (pts: [number, number][], k = 1) => pts.map(([x, y]) => `${(16 + x * 13 * k).toFixed(2)} ${(17 - y * 13 * k).toFixed(2)}`);
   const at = (k: number) => outline.map(([x, y]) => [x * k, y * k] as [number, number]);
   const outer = fmt(outline);
-  // rarity sets how finely the stone is cut: a rough stone has one ring of facets, a fine one has two and a star on the table
-  const rings = rarity === 'common' ? [0.58] : rarity === 'uncommon' ? [0.6] : [0.74, 0.46];
+  // How a stone is cut tells its rarity:
+  //   common: a rough, matte, chipped stone with no facets
+  //   uncommon: polished, one ring of facets
+  //   rare: two rings of facets and a shine that crosses it
+  //   epic: set in a gold claw setting with a glowing heart
+  //   legendary: the same, with an orbiting ring and a rainbow that turns inside
+  const rings = rough ? [] : rarity === 'uncommon' ? [0.58] : [0.76, 0.46];
   const ringPts = rings.map((k) => fmt(at(k)));
-  const light = (i: number, j: number, pts: [number, number][]): number => {
+  const edgeLight = (i: number, j: number, pts: [number, number][]): number => {
     const a = pts[i], b = pts[j];
-    const nx = b[1] - a[1], ny = a[0] - b[0];          // outward normal of this edge
+    const nx = b[1] - a[1], ny = a[0] - b[0];
     const l = Math.hypot(nx, ny) || 1;
-    return (nx * -0.55 + ny * 0.83) / l;                // light from the upper left
+    return (nx * -0.55 + ny * 0.83) / l;
   };
   const n = outline.length;
   const facets: { d: string; fill: string }[] = [];
@@ -48,35 +52,63 @@ export function Gem({ color, rarity, size = 40, dim = false }: { color: string; 
   for (let L = 0; L < layers.length - 1; L++) {
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n;
-      const lum = light(i, j, layers[L]) * (L === 0 ? 0.42 : 0.3);
+      const lum = edgeLight(i, j, layers[L]) * (L === 0 ? 0.42 : 0.3);
       facets.push({ d: `M${strings[L][i]}L${strings[L][j]}L${strings[L + 1][j]}L${strings[L + 1][i]}Z`, fill: f(shade(base, lum > 0 ? lum : lum * 1.1)) });
     }
   }
   const outlinePath = `M${outer.join('L')}Z`;
-  const table = `M${ringPts[ringPts.length - 1].join('L')}Z`;
+  const table = ringPts.length ? `M${ringPts[ringPts.length - 1].join('L')}Z` : '';
+  const gold = dim ? '#3B3590' : '#FFD84D';
+  const settingPath = `M${fmt(outline, 1.13).join('L')}Z`;
+  // the claws of a setting sit at four spread-out corners
+  const claws = [0, 1, 2, 3].map((q) => outline[Math.floor((q / 4) * n)]);
   return (
     <svg className={`gem gem-${rarity}${dim ? ' dim' : ''}`} width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-      {rarity === 'legendary' && !dim && (
-        <defs>
+      <defs>
+        <clipPath id={`${id}c`}><path d={outlinePath} /></clipPath>
+        {rarity === 'legendary' && !dim && (
           <linearGradient id={id} x1="0" y1="0" x2="1" y2="1" spreadMethod="repeat">
             {['#FFB8DC', '#D9C6FF', '#A9DCFF', '#B4F5E4', '#FFF2B0', '#FFB8DC'].map((c, i, a) => <stop key={i} offset={i / (a.length - 1)} stopColor={c} />)}
             <animateTransform attributeName="gradientTransform" type="translate" from="0 0" to="1 0" dur="3s" repeatCount="indefinite" />
           </linearGradient>
-        </defs>
-      )}
-      {(rarity === 'epic' || rarity === 'legendary') && !dim && <circle cx="16" cy="17" r="14.500" fill={base} opacity=".3" />}
+        )}
+        <radialGradient id={`${id}h`} cx=".5" cy=".5" r=".5"><stop offset="0" stopColor="#fff" stopOpacity=".95" /><stop offset=".55" stopColor="#fff" stopOpacity=".25" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></radialGradient>
+      </defs>
+      {(rarity === 'epic' || rarity === 'legendary') && !dim && <circle cx="16" cy="17" r="15" fill={base} opacity=".28" />}
       <g transform={`translate(16 17) scale(${SCALE[rarity]}) translate(-16 -17)`}>
+        {(rarity === 'epic' || rarity === 'legendary') && <path d={settingPath} fill="none" stroke={gold} strokeWidth="2.600" strokeLinejoin="round" />}
         <path d={outlinePath} fill={f(base)} />
+        {rough && !dim && (
+          <>
+            <path d={outlinePath} fill={shade(base, -0.22)} opacity=".55" clipPath={`url(#${id}c)`} transform="translate(1.200 1.800)" />
+            <path d={outlinePath} fill="none" stroke={shade(base, -0.4)} strokeWidth="2.400" opacity=".45" clipPath={`url(#${id}c)`} />
+            <ellipse cx="12.500" cy="13" rx="3.200" ry="1.700" fill="#fff" opacity=".32" transform="rotate(-30 12.500 13)" clipPath={`url(#${id}c)`} />
+            <path d="M18 11l-2 4 2 2M13 21l3-1" stroke={shade(base, -0.5)} strokeWidth=".7" fill="none" strokeLinecap="round" opacity=".7" />
+          </>
+        )}
         {facets.map((x, i) => <path key={i} d={x.d} fill={x.fill} />)}
-        <path d={table} fill={f(light_(base))} />
-        {rarity !== 'common' && <path d={`M${ringPts[ringPts.length - 1].map((p, i) => (i % 2 === 0 ? p : '')).filter(Boolean).join('L')}Z`} fill="none" stroke={edge} strokeWidth=".45" opacity=".6" />}
-        <path d={outlinePath} fill="none" stroke={rarity === 'legendary' && !dim ? `url(#${id})` : edge} strokeWidth={rarity === 'legendary' ? 1.9 : 1.2} strokeLinejoin="round" />
-        {outline.map((_, i) => <path key={i} d={`M${outer[i]}L${ringPts[0][i]}`} stroke={edge} strokeWidth=".4" opacity=".5" />)}
+        {table && <path d={table} fill={f(shade(base, 0.55))} />}
+        {rarity !== 'common' && outline.map((_, i) => <path key={i} d={`M${outer[i]}L${ringPts[0][i]}`} stroke={edge} strokeWidth=".4" opacity=".5" />)}
+        {(rarity === 'rare' || rarity === 'epic' || rarity === 'legendary') && !dim && (
+          <g clipPath={`url(#${id}c)`}>
+            <rect x="-4" y="6" width="5" height="30" fill="#fff" opacity=".5" transform="rotate(35 16 16) translate(10 0)">
+              <animateTransform attributeName="transform" type="translate" additive="sum" values="0 0;20 0;0 0" dur="4.200s" repeatCount="indefinite" />
+            </rect>
+            {(rarity === 'epic' || rarity === 'legendary') && <circle cx="16" cy="17" r="6.500" fill={`url(#${id}h)`} />}
+            {rarity === 'legendary' && <rect x="0" y="0" width="32" height="32" fill={`url(#${id})`} opacity=".3" />}
+          </g>
+        )}
+        <path d={outlinePath} fill="none" stroke={rarity === 'legendary' && !dim ? `url(#${id})` : edge} strokeWidth={rarity === 'legendary' ? 1.9 : rough ? 0.9 : 1.2} strokeLinejoin="round" opacity={rough ? 0.8 : 1} />
+        {(rarity === 'epic' || rarity === 'legendary') && claws.map((c, i) => <circle key={i} cx={16 + c[0] * 13 * 1.13} cy={17 - c[1] * 13 * 1.13} r="1.500" fill={gold} stroke={dim ? '#3B3590' : '#fff'} strokeWidth=".5" />)}
       </g>
-      {!dim && stars >= 1 && <path d="M27 2.500v5M24.500 5h5" stroke="#fff" strokeWidth="1.500" strokeLinecap="round" />}
-      {!dim && stars >= 2 && <path d="M4 22v4M2 24h4" stroke="#fff" strokeWidth="1.400" strokeLinecap="round" />}
-      {!dim && stars >= 3 && <path d="M5 4.500v3M3.500 6h3" stroke="#fff" strokeWidth="1.200" strokeLinecap="round" />}
-      {!dim && stars >= 4 && <path d="M28 21v3M26.500 22.500h3" stroke="#fff" strokeWidth="1.200" strokeLinecap="round" />}
+      {rarity === 'legendary' && !dim && (
+        <g>
+          <ellipse cx="16" cy="17" rx="15" ry="5" fill="none" stroke="#fff" strokeWidth=".9" opacity=".8" transform="rotate(-22 16 17)" strokeDasharray="2.500 2" />
+          <circle r="1.300" fill="#fff"><animateMotion dur="3.500s" repeatCount="indefinite" path="M1 17a15 5 -22 1 0 30 0a15 5 -22 1 0 -30 0" /></circle>
+        </g>
+      )}
+      {!dim && (rarity === 'rare' || rarity === 'epic') && <path d="M27 2.500v5M24.500 5h5" stroke="#fff" strokeWidth="1.500" strokeLinecap="round" />}
+      {!dim && (rarity === 'epic' || rarity === 'legendary') && <path d="M4 22v4M2 24h4" stroke="#fff" strokeWidth="1.400" strokeLinecap="round" />}
     </svg>
   );
 }
