@@ -1250,9 +1250,11 @@ export class CampfireWorld {
     const next = Math.max(7, Math.min(fit, 40), fitV);
     const changed = Math.abs(next - this.baseDistance) > 0.01;
     this.baseDistance = next;
-    this.controls.minDistance = next * 0.4;
+    this.controls.minDistance = next * 0.3;
     this.controls.maxDistance = next * 1.3;
-    if (first || (changed && !this.drag && !this.holdCamera)) this.place({ azimuth: this.current().azimuth || 0, polar: first ? 0.84 : this.current().polar, distance: next });
+    // start closer than the whole-world fit, so the fires fill the screen; the fit stays as the zoom-out limit
+    const start = next * 0.8;
+    if (first || (changed && !this.drag && !this.holdCamera)) this.place({ azimuth: this.current().azimuth || 0, polar: first ? 0.84 : this.current().polar, distance: first ? start : Math.min(this.current().distance, next) });
     this.camera.updateProjectionMatrix();
     this.applyOffset(true);
     const pxH = this.height * this.renderer.getPixelRatio();

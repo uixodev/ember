@@ -249,7 +249,17 @@ export default function Campfire3DPreview() {
   // The page is one fixed screen: nothing to scroll.
   useEffect(() => {
     document.documentElement.classList.add('c3-lock');
-    return () => document.documentElement.classList.remove('c3-lock');
+    // pinching or ctrl+scrolling must zoom the scene only, never the page itself
+    const stop = (e: Event) => e.preventDefault();
+    const wheel = (e: WheelEvent) => { if (e.ctrlKey) e.preventDefault(); };
+    const opts = { passive: false } as const;
+    document.addEventListener('wheel', wheel, opts);
+    for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, stop, opts);
+    return () => {
+      document.documentElement.classList.remove('c3-lock');
+      document.removeEventListener('wheel', wheel);
+      for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.removeEventListener(t, stop);
+    };
   }, []);
 
   // the level shield floats over the fire it belongs to
