@@ -425,7 +425,7 @@ button.c3-line { padding: 0; min-height: 28px; margin: 0; }
 @media (prefers-reduced-motion: reduce) { .lu-spin, .lu-ring, .lu-sparks i, .lu-design::after { animation: none !important; } .lu-shield, .lu-shield.f1, .lu-design .lu-shield.f1 { animation: none !important; } .lu-rays { animation: none; } }
 
 /* Notices sit just above the cards at the bottom, wide enough to read */
-.c3-toast { top: auto; bottom: calc(var(--c3-bottom, 220px) + 12px); left: 12px; right: 12px; transform: none; max-width: none; width: auto; justify-content: center; border-radius: 20px; padding: 10px 16px 10px 12px; font-size: 14px; animation: c3-toast-up 4.2s ease both; }
+.c3-toast { top: auto; bottom: calc(var(--c3-bottom, 220px) + 12px); left: 12px; right: 76px; transform: none; max-width: none; width: auto; justify-content: center; border-radius: 20px; padding: 10px 16px 10px 12px; font-size: 14px; animation: c3-toast-up 4.2s ease both; }
 .c3-toast span { text-align: left; }
 @keyframes c3-toast-up { 0% { opacity: 0; transform: translateY(12px) scale(.96); } 8% { opacity: 1; transform: translateY(0) scale(1.01); } 14% { transform: none; } 88% { opacity: 1; } 100% { opacity: 0; transform: translateY(6px); } }
 
@@ -922,15 +922,28 @@ button.c3-line { padding: 0; min-height: 28px; margin: 0; }
 .pt-stack { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 52px; padding: 6px 8px; border-radius: 16px; border: 1px solid var(--glass-line); background: rgba(255, 255, 255, .08); color: #fff; font: 800 15px/1 var(--font); cursor: pointer; touch-action: manipulation; }
 .pt-stack:disabled { opacity: .4; cursor: default; }
 .pt-recipes { display: grid; gap: 8px; }
-.pt-recipe { display: flex; align-items: center; gap: 12px; text-align: left; min-height: 60px; padding: 8px 12px; border-radius: 18px; border: 1px solid var(--glass-line); background: rgba(255, 255, 255, .1); color: #fff; cursor: pointer; touch-action: manipulation; font-family: var(--font); }
-.pt-recipe:disabled { opacity: .45; cursor: default; }
+.pt-recipe { display: flex; align-items: center; gap: 12px; text-align: left; min-height: 60px; padding: 10px 12px; border-radius: 18px; border: 1px solid var(--glass-line); background: rgba(255, 255, 255, .1); color: #fff; font-family: var(--font); }
+.pt-recipe.ready { border-color: #fff; background: rgba(255, 255, 255, .18); }
+.pt-recipe-text { flex: 1; min-width: 0; }
+.pt-need { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; margin-top: 6px; }
+.pt-need i { width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .6); }
+.pt-need em { flex-basis: 100%; margin-top: 2px; font: 600 11.5px/1.3 var(--font); font-style: normal; color: #fff; opacity: .85; }
+.pt-recipe-btns { display: grid; gap: 6px; flex: none; }
+.pt-mini { min-height: 36px; min-width: 88px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--glass-line); background: rgba(255, 255, 255, .12); color: #fff; font: 700 12px/1 var(--font); cursor: pointer; touch-action: manipulation; }
+.pt-mini.go { background: #fff; color: var(--navy); border-color: #fff; }
+.pt-mini:disabled { opacity: .4; cursor: default; }
 .pt-recipe b { display: block; font: 750 15px/1.2 var(--font); }
 .pt-recipe small { display: block; margin-top: 2px; font: 450 12px/1.35 var(--font); color: var(--ink-2); }
 .pt-bottle { flex: none; }
 
-/* the rack of finished potions above the wood */
-.c3-rack { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 22px; background: rgba(36, 31, 110, .86); border: 1px solid var(--glass-line); width: fit-content; max-width: 100%; margin: 0 auto 8px; }
-.c3-rack-label { font: 750 11px/1 var(--font); letter-spacing: .04em; text-transform: uppercase; opacity: .7; padding-right: 4px; }
+/* the potion bag: a round button at the side, and a tray of flasks that opens above it */
+.c3-inv { position: fixed; right: 12px; bottom: calc(var(--c3-bottom, 220px) + 12px); z-index: 34; display: grid; justify-items: end; gap: 8px; pointer-events: none; }
+.c3-inv > * { pointer-events: auto; }
+.c3-inv-btn { position: relative; width: 52px; height: 52px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--glass-line); background: rgba(36, 31, 110, .88); color: #fff; cursor: pointer; touch-action: manipulation; }
+.c3-inv-btn.on { background: #fff; color: var(--navy); }
+.c3-inv-n { position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: #5B54D6; border: 1.5px solid #fff; color: #fff; font: 800 11px/17px var(--font); text-align: center; }
+.c3-rack { display: grid; gap: 6px; padding: 8px; border-radius: 22px; background: rgba(36, 31, 110, .92); border: 1px solid var(--glass-line); }
+.c3-rack-label { font: 750 10.5px/1 var(--font); letter-spacing: .05em; text-transform: uppercase; opacity: .7; text-align: center; padding: 2px 0 0; }
 .c3-flask { width: 48px; height: 48px; display: grid; place-items: center; border: 0; border-radius: 16px; background: rgba(255, 255, 255, .08); cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; }
 .c3-flask:active { cursor: grabbing; }
 .c3-flask-ghost { position: fixed; left: 0; top: 0; z-index: 300; pointer-events: none; transform-origin: 50% 70%; }

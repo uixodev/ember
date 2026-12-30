@@ -143,6 +143,7 @@ export default function Campfire3DPreview() {
   const frozenRef = useRef<Set<string>>(new Set());
   const [collectOpen, setCollectOpen] = useState(false);
   const [potionsOpen, setPotionsOpen] = useState(false);
+  const [invOpen, setInvOpen] = useState(false);
   const [flask, setFlask] = useState<{ id: string; x: number; y: number } | null>(null);
   const [rankOpen, setRankOpen] = useState(false);
   const [tasksOpen, setTasksOpen] = useState(false);
@@ -549,6 +550,7 @@ export default function Campfire3DPreview() {
   const dragFlask = (id: string) => (e: React.PointerEvent) => {
     e.preventDefault();
     unlockAudio();
+    setInvOpen(false);
     setFlask({ id, x: e.clientX, y: e.clientY });
     const move = (ev: PointerEvent) => setFlask({ id, x: ev.clientX, y: ev.clientY });
     const up = (ev: PointerEvent) => {
@@ -1139,14 +1141,22 @@ export default function Campfire3DPreview() {
           </div>
         )}
 
-        {(panel !== 'customise' || wide) && !placingId && collection.potions.length > 0 && (
-          <div className="c3-rack" aria-label="Your potions">
-            <span className="c3-rack-label">Potions</span>
-            {collection.potions.map((p) => (
-              <button key={p.id} type="button" className="c3-flask" title={`${POTIONS[p.kind].name}: ${POTIONS[p.kind].blurb(p.power)} Drag onto a fire.`} aria-label={`${POTIONS[p.kind].name} potion. Drag onto a fire.`} onPointerDown={dragFlask(p.id)}>
-                <PotionBottle kind={p.kind} color={p.color} power={p.power} size={40} />
-              </button>
-            ))}
+        {!placingId && collection.potions.length > 0 && (
+          <div className="c3-inv">
+            {invOpen && (
+              <div className="c3-rack" aria-label="Your potions">
+                <span className="c3-rack-label">Drag onto a fire</span>
+                {collection.potions.map((p) => (
+                  <button key={p.id} type="button" className="c3-flask" title={`${POTIONS[p.kind].name}: ${POTIONS[p.kind].blurb(p.power)} Drag onto a fire.`} aria-label={`${POTIONS[p.kind].name} potion. Drag onto a fire.`} onPointerDown={dragFlask(p.id)}>
+                    <PotionBottle kind={p.kind} color={p.color} power={p.power} size={40} />
+                  </button>
+                ))}
+              </div>
+            )}
+            <button type="button" className={`c3-inv-btn${invOpen ? ' on' : ''}`} aria-label={`Potion bag, ${collection.potions.length} potions`} aria-expanded={invOpen} onClick={() => setInvOpen((o) => !o)}>
+              <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7V6a4 4 0 0 1 8 0v1" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /><path d="M6.500 7h11A2.500 2.500 0 0 1 20 9.500V19a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9.500A2.500 2.500 0 0 1 6.500 7Z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /><path d="M9 13h6v4H9Z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /></svg>
+              <span className="c3-inv-n">{collection.potions.length}</span>
+            </button>
           </div>
         )}
 

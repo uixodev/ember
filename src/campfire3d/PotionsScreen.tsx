@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Gem } from './Gem';
 import { RARITIES, type Collection, type Rarity } from './collection';
-import { BREW_GEMS, MAX_POTIONS, POTIONS, POTION_KINDS, brewResult, gemAvailable, rarityIndex, type PotionKind } from './potions';
+import { BREW_GEMS, FAMILIES, MAX_POTIONS, POTIONS, POTION_KINDS, autoPicks, brewResult, gemAvailable, rarityIndex, type PotionKind } from './potions';
 import { PALETTES, type PaletteId } from './palettes';
 
 /** A potion flask: the liquid is the potion's own colour, or the gem's colour for a chameleon. The glow shows how strong it is. */
@@ -39,7 +39,6 @@ export function PotionsScreen({ collection, onBrew, onClose }: {
     .filter((k) => gemAvailable(collection, k) > 0)
     .sort((a, b) => rarityIndex(b.split(':')[1] as Rarity) - rarityIndex(a.split(':')[1] as Rarity) || a.localeCompare(b)), [collection]);
   const left = (k: string) => gemAvailable(collection, k) - picks.filter((p) => p === k).length;
-  const result = brewResult(picks);
   const full = collection.potions.length >= MAX_POTIONS;
   const total = stacks.reduce((n, k) => n + gemAvailable(collection, k), 0);
 
@@ -83,16 +82,29 @@ export function PotionsScreen({ collection, onBrew, onClose }: {
           </div>
         )}
 
-        <h3 className="pt-h">Brew</h3>
+        <h3 className="pt-h">Recipes</h3>
         {full && <p className="cl-note">Your rack is full. Use a potion first.</p>}
         <div className="pt-recipes">
           {POTION_KINDS.map((kind) => {
-            const ok = !!result && !full;
+            const info = POTIONS[kind];
+            const result = brewResult(kind, picks);
+            const auto = autoPicks(collection, kind);
             return (
-              <button key={kind} type="button" className="pt-recipe" disabled={!ok} onClick={() => { onBrew(kind, picks); setPicks([]); }}>
+              <div key={kind} className={`pt-recipe${result ? ' ready' : ''}`}>
                 <PotionBottle kind={kind} color={result?.color ?? 'classic'} power={result?.power ?? 0} />
-                <span><b>{POTIONS[kind].name}</b><small>{POTIONS[kind].blurb(result?.power ?? 0)}</small></span>
-              </button>
+                <div className="pt-recipe-text">
+                  <b>{info.name}</b>
+                  <small>{info.blurb(result?.power ?? 0)}</small>
+                  <span className="pt-need" aria-label={`Needs ${info.recipe}`}>
+                    {FAMILIES[info.family].ids.slice(0, 6).map((id) => <i key={id} style={{ background: PALETTES[id].swatch }} />)}
+                    <em>{info.recipe}</em>
+                  </span>
+                </div>
+                <div className="pt-recipe-btns">
+                  <button type="button" className="pt-mini" disabled={!auto} onClick={() => setPicks(auto ?? [])}>{auto ? 'Use my gems' : 'Not enough'}</button>
+                  <button type="button" className="pt-mini go" disabled={!result || full} onClick={() => { onBrew(kind, picks); setPicks([]); }}>Brew</button>
+                </div>
+              </div>
             );
           })}
         </div>
