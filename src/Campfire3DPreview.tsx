@@ -1305,7 +1305,12 @@ export default function Campfire3DPreview() {
           ))}
           {collection.potions.length > 0 && !placingId && (
             <button type="button" className={`c3-slot c3-bag-slot${invOpen ? ' on' : ''}`} aria-label={`Potion bag, ${collection.potions.length} potions`} aria-expanded={invOpen} onClick={() => setInvOpen((o) => !o)}>
-              <svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.500 3h5v5l5 9a3 3 0 0 1-2.600 4.500H7.100A3 3 0 0 1 4.500 17l5-9Z" fill="none" stroke="currentColor" strokeWidth="1.800" strokeLinejoin="round" /><path d="M7.500 15h9" fill="none" stroke="currentColor" strokeWidth="1.800" strokeLinecap="round" /></svg>
+              <svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true">
+                <path d="M12 9.500h8l4.200 4.800c2.600 3 3.300 6.200 2.400 9a5 5 0 0 1-4.800 3.700H10.200a5 5 0 0 1-4.800-3.700c-.9-2.800-.2-6 2.400-9Z" fill="currentColor" fillOpacity=".16" stroke="currentColor" strokeWidth="1.800" strokeLinejoin="round" />
+                <path d="M11 9.500c1.500 1.600 8.500 1.600 10 0" fill="none" stroke="currentColor" strokeWidth="1.800" strokeLinecap="round" />
+                <path d="M13.500 7.500 12 4.500M18.500 7.500 20 4.500" fill="none" stroke="currentColor" strokeWidth="1.800" strokeLinecap="round" />
+                <path d="M14.800 14.200h2.400v2.200l2.600 4.200a1.600 1.600 0 0 1-1.400 2.400h-4.800a1.600 1.600 0 0 1-1.400-2.400l2.600-4.200Z" fill="#FF9F43" stroke="currentColor" strokeWidth="1.200" strokeLinejoin="round" />
+              </svg>
               <b>Potions</b>
               <span>{collection.potions.length} of {MAX_POTIONS}</span>
             </button>
