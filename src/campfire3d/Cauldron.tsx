@@ -1,9 +1,8 @@
-import { useState } from 'react';
 import { Gem } from './Gem';
 import { FluxIcon } from './FluxIcon';
 import { PotionBottle } from './PotionBottle';
 import { type Collection, type Rarity } from './collection';
-import { BREW_GEMS, MAX_POTIONS, OVERCHARGE_FLUX, POTIONS, POTION_KINDS, brewCost, brewResult, type PotionKind } from './potions';
+import { BREW_GEMS, MAX_POTIONS, OVERCHARGE_FLUX, POTIONS, brewCost, brewResult, type PotionKind } from './potions';
 import { PALETTES, type PaletteId } from './palettes';
 
 /**
@@ -23,17 +22,15 @@ export function CraftField({ collection, picks, over, hot, onOver, onTake, onBre
   onBrew: (kind: PotionKind, picks: string[], overcharge: boolean) => void;
 }) {
   const full = collection.potions.length >= MAX_POTIONS;
-  const [chosen, setChosen] = useState<PotionKind | null>(null);
-  const options = picks.length === BREW_GEMS ? POTION_KINDS.filter((k) => brewResult(k, picks)) : [];
-  const kind = options.includes(chosen as PotionKind) ? (chosen as PotionKind) : options[0] ?? null;
-  const r = kind ? brewResult(kind, picks) : null;
+  const r = picks.length === BREW_GEMS ? brewResult(picks) : null;
+  const kind = r?.kind ?? null;
   const power = r ? Math.min(4, r.power + (over ? 1 : 0)) : 0;
   const cost = kind && r ? brewCost(kind, r.power, over && power > r.power) : 0;
   const short = collection.flux < cost;
   const hint = picks.length < BREW_GEMS
     ? `Drag ${BREW_GEMS - picks.length} more ${BREW_GEMS - picks.length === 1 ? 'gem' : 'gems'} into the field`
-    : !kind ? 'These gems make no potion. Try others, or see the recipes in Potions.'
     : full ? 'Your bag is full. Use a potion first.'
+    : !kind ? 'These gems make nothing'
     : short ? `${POTIONS[kind].name} needs ${cost} flux, you have ${collection.flux}`
     : `Tap the potion to take the ${POTIONS[kind].name}`;
   return (
@@ -53,13 +50,6 @@ export function CraftField({ collection, picks, over, hot, onOver, onTake, onBre
           {kind && r ? <><PotionBottle kind={kind} color={r.color} power={power} size={46} /><i>{cost} <FluxIcon size={11} /></i></> : <span className="pt-plus">?</span>}
         </button>
       </div>
-      {options.length > 1 && (
-        <div className="cf-opts" role="radiogroup" aria-label="Which potion">
-          {options.map((k) => (
-            <button key={k} type="button" role="radio" aria-checked={k === kind} className={`cf-chip${k === kind ? ' on' : ''}`} onClick={() => setChosen(k)}>{POTIONS[k].name}</button>
-          ))}
-        </div>
-      )}
       <div className="cf-foot">
         <p>{hint}</p>
         <button type="button" className={`cf-over${over ? ' on' : ''}`} aria-pressed={over} onClick={() => onOver(!over)}>

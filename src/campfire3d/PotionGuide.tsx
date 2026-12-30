@@ -3,8 +3,21 @@ import { FluxIcon } from './FluxIcon';
 import { Gem } from './Gem';
 import { PotionBottle } from './PotionBottle';
 import { FLUX_FOR, RARITIES } from './collection';
-import { BREW_GEMS, MAX_POTIONS, OVERCHARGE_FLUX, POTIONS, POTION_KINDS, brewCost, heatBoost, recipeSwatchIds } from './potions';
-import { PALETTES } from './palettes';
+import { BREW_GEMS, MAX_POTIONS, OVERCHARGE_FLUX, POTIONS, brewCost, heatBoost, type PotionKind } from './potions';
+
+type Slot = 'flame' | 'blossom' | 'tide' | 'forest' | 'moon' | 'any' | 'same' | 'bright';
+const TONE: Record<Slot, string> = { flame: '#FF8A3D', blossom: '#F58AC8', tide: '#4F8EF7', forest: '#4FD08A', moon: '#CFD6E8', any: 'transparent', same: '#FFFFFF', bright: '#FFD84D' };
+const MARK: Partial<Record<Slot, string>> = { any: '?', same: '=', bright: '★' };
+/** Every combination, as the three gems that make it. */
+const BOOK: { title: string; note: string; items: { kind: PotionKind; slots: [Slot, Slot, Slot] }[] }[] = [
+  { title: 'Flame gems', note: 'reds, oranges, yellows', items: [{ kind: 'heat', slots: ['flame', 'flame', 'any'] }, { kind: 'ashes', slots: ['flame', 'flame', 'flame'] }] },
+  { title: 'Tide gems', note: 'blues and teals', items: [{ kind: 'everwarm', slots: ['tide', 'tide', 'any'] }, { kind: 'time', slots: ['tide', 'tide', 'tide'] }] },
+  { title: 'Blossom gems', note: 'pinks and purples', items: [{ kind: 'treat', slots: ['blossom', 'blossom', 'any'] }, { kind: 'chatter', slots: ['blossom', 'blossom', 'blossom'] }] },
+  { title: 'Forest gems', note: 'greens', items: [{ kind: 'gift', slots: ['forest', 'forest', 'any'] }] },
+  { title: 'Moon gems', note: 'white, silver, black', items: [{ kind: 'moonlight', slots: ['moon', 'moon', 'any'] }] },
+  { title: 'Mixed', note: 'different families together', items: [{ kind: 'chameleon', slots: ['any', 'any', 'moon'] }, { kind: 'lucky', slots: ['flame', 'tide', 'forest'] }] },
+  { title: 'Special', note: 'these come first', items: [{ kind: 'fireworks', slots: ['same', 'same', 'same'] }, { kind: 'golden', slots: ['bright', 'bright', 'bright'] }] },
+];
 
 /** How gems, flux and potions work, and the book of every recipe. Nothing is made here: fusing and crafting are in the Gems screen. */
 export function PotionGuide({ onOpenGems, onClose }: { onOpenGems: () => void; onClose: () => void }) {
@@ -30,7 +43,7 @@ export function PotionGuide({ onOpenGems, onClose }: { onOpenGems: () => void; o
     },
     {
       h: 'Craft', art: <><Gem color="lava" rarity="rare" size={30} /><Gem color="pink" rarity="common" size={30} /><Gem color="sky" rarity="common" size={30} /><span className="pg-op">→</span><PotionBottle kind="lucky" color="lava" power={2} size={42} /></>,
-      t: `In Gems, drag ${BREW_GEMS} gems into the crafting field at the bottom. When they make a potion it appears there: tap it to take it. Overcharge adds a step of strength for ${OVERCHARGE_FLUX} more flux.`,
+      t: `In Gems, drag ${BREW_GEMS} gems into the crafting field at the bottom. Each combination makes one particular potion (see the list below): it appears next to the field, and a tap takes it. Overcharge adds a step of strength for ${OVERCHARGE_FLUX} more flux.`,
     },
     {
       h: 'Use it', art: <><PotionBottle kind="heat" color="lava" power={1} size={42} /><span className="pg-op">→</span><span className="pg-fire" aria-hidden="true">🔥</span></>,
@@ -64,26 +77,30 @@ export function PotionGuide({ onOpenGems, onClose }: { onOpenGems: () => void; o
 
         <button type="button" className="pg-go" onClick={onOpenGems}>Open Gems</button>
 
-        <h3 className="pt-h">Recipe book</h3>
-        <div className="pt-recipes">
-          {POTION_KINDS.map((kind) => {
-            const info = POTIONS[kind];
-            return (
-              <div key={kind} className="pt-recipe">
-                <PotionBottle kind={kind} color="classic" power={0} size={52} />
-                <div className="pt-recipe-text">
-                  <b>{info.name}</b>
-                  <small>{info.blurb(0)}</small>
-                  <span className="pt-need">
-                    {recipeSwatchIds(info.rule).map((id) => <i key={id} style={{ background: PALETTES[id].swatch }} />)}
-                    <em>{info.recipe}</em>
-                  </span>
-                  <span className="pg-cost"><FluxIcon size={14} /> {brewCost(kind, 0)} to {brewCost(kind, 4)}</span>
+        <h3 className="pt-h">Combinations</h3>
+        <p className="cl-note">Every three gems make exactly one potion, in any order. A ? is any gem. Two of a family and one other gem make the basic potion; three of a family make the strong one.</p>
+        {BOOK.map((g) => (
+          <div key={g.title} className="pg-group">
+            <h4>{g.title} <small>{g.note}</small></h4>
+            {g.items.map(({ kind, slots }) => {
+              const info = POTIONS[kind];
+              return (
+                <div key={kind} className="pt-recipe">
+                  <PotionBottle kind={kind} color="classic" power={0} size={52} />
+                  <div className="pt-recipe-text">
+                    <b>{info.name}</b>
+                    <small>{info.blurb(0)}</small>
+                    <span className="pg-combo" aria-label={info.recipe}>
+                      {slots.map((sl, i) => <i key={i} className={`pg-slot ${sl}`} style={{ background: TONE[sl] }}>{MARK[sl]}</i>)}
+                    </span>
+                    <span className="pg-need">{info.recipe}</span>
+                    <span className="pg-cost"><FluxIcon size={14} /> {brewCost(kind, 0)} to {brewCost(kind, 4)}</span>
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        ))}
       </div>
     </div>
   );
