@@ -345,7 +345,6 @@ button.c3-line { padding: 0; min-height: 28px; margin: 0; }
 .cl-head h2 { margin: 0; font: 800 28px/1.1 var(--font); letter-spacing: -.03em; }
 .cl-head p { margin: 4px 0 0; font: 450 12px/1.4 var(--font); color: var(--ink-2); }
 .cl-x { position: static; flex: none; }
-.cl-tabs { margin: 12px 0; }
 .cl-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 12px; text-align: left; }
 .cl-note { margin: 8px 0; font: 450 13px/1.4 var(--font); color: var(--ink-2); }
 .cl-hearth { display: grid; gap: 4px; justify-items: stretch; }
@@ -964,9 +963,6 @@ button.c3-line { padding: 0; min-height: 28px; margin: 0; }
 .pt-over input { width: 22px; height: 22px; accent-color: #BDB2FF; flex: none; }
 .flux-ic { vertical-align: -3px; }
 .cl-flux { display: inline-flex; align-items: center; gap: 3px; }
-.cl-tabs { display: flex; gap: 6px; padding: 0 16px 8px; }
-.cl-tabs button { all: unset; box-sizing: border-box; flex: 1; min-height: 44px; display: grid; place-items: center; border-radius: 22px; background: rgba(255, 255, 255, .1); font: 800 14px/1 var(--font); cursor: pointer; }
-.cl-tabs button.on { background: #BDB2FF; color: #1F1A5C; }
 .pt-bench { display: grid; gap: 4px; }
 .pg-steps { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 10px; }
 .pg-steps li { display: flex; gap: 12px; padding: 12px; border-radius: 18px; background: rgba(255, 255, 255, .1); }
@@ -974,3 +970,4 @@ button.c3-line { padding: 0; min-height: 28px; margin: 0; }
 .pg-n { flex: none; width: 28px; height: 28px; border-radius: 50%; background: #BDB2FF; color: #1F1A5C; display: grid; place-items: center; font: 800 14px/1 var(--font); }
 .pg-go { all: unset; box-sizing: border-box; min-height: 44px; padding: 0 22px; border-radius: 22px; background: #BDB2FF; color: #1F1A5C; font: 800 14px/1 var(--font); display: inline-flex; align-items: center; cursor: pointer; }
 .pg-cost { display: inline-flex; align-items: center; gap: 4px; font: 700 12px/1 var(--font); color: #BDF7F0; }
+.cl-brewh { margin-top: 22px; }

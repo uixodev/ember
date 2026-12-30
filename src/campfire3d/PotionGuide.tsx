@@ -16,7 +16,7 @@ export function PotionGuide({ onOpenGems, onClose }: { onOpenGems: () => void; o
     { h: 'Feed a fire', t: 'Wood drops common gems in the colour of its fire, one and sometimes two or three. Bigger wood and a hotter fire drop more. Tap a gem on the ground to pick it up.' },
     { h: 'Collect flux', t: `Every feeding also makes flux: ${(['kindling', 'branch', 'split', 'log', 'big'] as const).map((k) => `${k === 'split' ? 'split log' : k === 'big' ? 'big log' : k} ${FLUX_FOR[k]}`).join(', ')}. Flux is what potions are brewed with.` },
     { h: 'Fuse gems', t: 'In Gems, open a colour and drag one gem onto another of the same kind. Two gems become one of the next rarity, for free: Common, Uncommon, Rare, Epic, Legendary. Sixteen commons make a Legendary.' },
-    { h: 'Brew', t: `In Gems, switch to Brew. Put ${BREW_GEMS} gems in the cauldron and pick a recipe. The best gem sets how strong the potion is. Overcharge adds one more step of strength for ${OVERCHARGE_FLUX} extra flux.` },
+    { h: 'Brew', t: `In Gems, scroll down to Brew potions. Put ${BREW_GEMS} gems in the cauldron and pick a recipe. The best gem sets how strong the potion is. Overcharge adds one more step of strength for ${OVERCHARGE_FLUX} extra flux.` },
     { h: 'Use it', t: `Brewed potions wait in the bag button on the right (it holds ${MAX_POTIONS}). Open it and drag a flask onto a fire.` },
   ];
   return (

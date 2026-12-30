@@ -15,7 +15,6 @@ export function CollectionScreen({ collection, onGround = 0, onFuse, onBrew, onC
   onBrew: (kind: PotionKind, picks: string[], overcharge: boolean) => void;
   onClose: () => void;
 }) {
-  const [tab, setTab] = useState<'gems' | 'brew'>('gems');
   const [color, setColor] = useState<PaletteId | null>(null);
   /** The gem picked up by a tap, waiting for a partner. */
   const [picked, setPicked] = useState<{ rarity: Rarity; i: number } | null>(null);
@@ -42,12 +41,6 @@ export function CollectionScreen({ collection, onGround = 0, onFuse, onBrew, onC
         <button type="button" className="c3-x cl-x" aria-label="Close the gems" onClick={onClose}>×</button>
       </header>
 
-      <div className="cl-tabs" role="tablist">
-        <button type="button" role="tab" aria-selected={tab === 'gems'} className={tab === 'gems' ? 'on' : ''} onClick={() => setTab('gems')}>Gems</button>
-        <button type="button" role="tab" aria-selected={tab === 'brew'} className={tab === 'brew' ? 'on' : ''} onClick={() => setTab('brew')}>Brew potions</button>
-      </div>
-
-      {tab === 'brew' ? <div className="cl-body"><Cauldron collection={collection} onBrew={onBrew} /></div> : (
       <div className="cl-body">
         <p className="cl-note">
           Wood drops common gems in the colour of its fire, sometimes two or three. Open a colour and drag one gem onto another of the same kind: they fuse into one of the next rarity.
@@ -120,8 +113,9 @@ export function CollectionScreen({ collection, onGround = 0, onFuse, onBrew, onC
           </div>
         )}
         {drag && color && <div className="cl-ghost" style={{ transform: `translate(${drag.x - 24}px, ${drag.y - 24}px)` }}><Gem color={color} rarity={drag.rarity} size={48} /></div>}
+        <h3 className="pt-h cl-brewh">Brew potions</h3>
+        <Cauldron collection={collection} onBrew={onBrew} />
       </div>
-      )}
     </div>
   );
 }
