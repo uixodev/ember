@@ -708,28 +708,6 @@ button.c3-line { padding: 0; min-height: 28px; margin: 0; }
 .ash-row .wood-pic { filter: brightness(1.2) grayscale(.6); opacity: .8; }
 
 /* ---- journal ---- */
-.jr-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-.jr-nav b { font: 800 17px/1.2 var(--font); text-align: center; }
-.jr-nav button { width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .1); color: #fff; font: 700 22px/1 var(--font); cursor: pointer; }
-.jr-nav button:disabled { opacity: .3; }
-.jr-field { display: grid; gap: 8px; margin-bottom: 14px; }
-.jr-field > span { font: 700 13px/1 var(--font); color: var(--ink-2); }
-.jr-field textarea { box-sizing: border-box; width: 100%; padding: 12px 14px; border: 0; border-radius: 14px; background: rgba(15, 12, 60, .55); color: #fff; font: 550 16px/1.4 var(--font); resize: none; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .2); outline: none; }
-.jr-field textarea:focus { box-shadow: inset 0 0 0 2px #fff; }
-.jr-tags { display: flex; flex-wrap: wrap; gap: 8px; }
-.jr-state { margin: 0; font: 500 12px/1 var(--font); color: var(--ink-2); }
-.jr-total { margin: 0 0 10px; font: 650 14px/1.4 var(--font); }
-.jr-daysrow { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 14px; text-align: center; }
-.jr-daysrow span { padding: 8px 0; border-radius: 10px; background: rgba(255, 255, 255, .06); font: 700 12px/1 var(--font); color: var(--ink-2); }
-.jr-daysrow span.on { background: #fff; color: #2F2A8F; }
-.jr-fire { padding: 12px 14px; margin-bottom: 10px; border-radius: 16px; background: rgba(255, 255, 255, .08); display: grid; gap: 6px; }
-.jr-fire h3 { margin: 0; display: flex; align-items: center; gap: 8px; font: 750 16px/1.2 var(--font); }
-.jr-fire h3 i { width: 10px; height: 10px; border-radius: 50%; }
-.jr-fire p { margin: 0; font: 500 13px/1.3 var(--font); color: var(--ink-2); }
-.jr-quiet { font-style: italic; }
-.jr-note { display: grid; gap: 4px; text-align: left; border: 0; border-radius: 12px; padding: 8px 10px; background: rgba(15, 12, 60, .4); color: #fff; font: 500 14px/1.35 var(--font); cursor: pointer; }
-.jr-note small { font: 700 11px/1 var(--font); color: var(--ink-2); }
-.jr-note b { font-weight: 750; }
 
 /* the filter and the tabs keep their height: the list below scrolls instead */
 .log-tabs, .log-filter { flex: none; }
@@ -1044,3 +1022,68 @@ button.c3-line { padding: 0; min-height: 28px; margin: 0; }
 .c3-ptip b { font: 800 14px/1.2 var(--font); }
 .c3-ptip span { font: 550 13px/1.35 var(--font); }
 .c3-ptip small { font: 600 11px/1.3 var(--font); color: #BDB2FF; }
+
+/* ---- journal: blocks, calendar, week ---- */
+.jn-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.jn-nav b { font: 800 17px/1.2 var(--font); text-align: center; }
+.jn-nav button { width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .1); color: #fff; font-size: 22px; cursor: pointer; touch-action: manipulation; }
+.jn-nav button:disabled { opacity: .3; }
+.jn-compose { display: grid; gap: 8px; padding: 12px; border-radius: 20px; background: rgba(255, 255, 255, .08); border: 1px solid var(--glass-line); margin-bottom: 14px; }
+.jn-compose:focus-within { border-color: #8C7BFF; }
+.jn-compose textarea, .jn-block textarea { box-sizing: border-box; width: 100%; padding: 4px 2px; border: 0; background: transparent; color: #fff; font: 550 16px/1.45 var(--font); resize: none; outline: none; }
+.jn-compose textarea::placeholder { color: rgba(255, 255, 255, .45); }
+.jn-actions { display: flex; align-items: center; gap: 8px; }
+.jn-actions small { flex: 1; font: 500 12px/1 var(--font); opacity: .6; }
+.jn-actions span { flex: 1; }
+.jn-btn { min-height: 40px; padding: 0 16px; border: 1px solid var(--glass-line); border-radius: 999px; background: rgba(255, 255, 255, .1); color: #fff; font: 700 14px/1 var(--font); cursor: pointer; touch-action: manipulation; }
+.jn-btn.main { background: #8C7BFF; border-color: #8C7BFF; }
+.jn-btn.danger { border-color: rgba(255, 140, 140, .7); color: #FFB4B4; }
+.jn-btn:disabled { opacity: .4; cursor: default; }
+.jn-btn:focus-visible, .jn-text:focus-visible, .jn-cell:focus-visible, .jn-wday:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
+.jn-empty { margin: 8px 4px; font: 500 14px/1.4 var(--font); opacity: .65; }
+.jn-list { display: grid; gap: 10px; }
+.jn-block { position: relative; display: grid; gap: 6px; padding: 12px 14px 10px 18px; border-radius: 18px; background: rgba(255, 255, 255, .09); overflow: hidden; }
+.jn-block::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 4px; border-radius: 0 4px 4px 0; background: #8C7BFF; }
+.jn-block.editing { background: rgba(255, 255, 255, .13); }
+.jn-text { all: unset; box-sizing: border-box; display: block; width: 100%; cursor: text; font: 550 16px/1.45 var(--font); white-space: pre-wrap; overflow-wrap: anywhere; color: #fff; }
+.jn-block time { font: 600 11px/1 var(--font); opacity: .5; }
+.jn-cal, .jn-week { display: grid; gap: 10px; }
+.jn-dow, .jn-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.jn-dow span { text-align: center; font: 700 11px/1 var(--font); opacity: .55; }
+.jn-cell { position: relative; aspect-ratio: 1; display: grid; place-items: center; padding: 0; border: 2px solid transparent; border-radius: 14px; background: rgba(255, 255, 255, .06); color: #fff; font: 650 14px/1 var(--font); cursor: pointer; touch-action: manipulation; }
+.jn-cell.out { opacity: .35; }
+.jn-cell:disabled { opacity: .2; cursor: default; }
+.jn-cell.has.l1 { background: rgba(140, 123, 255, .3); }
+.jn-cell.has.l2 { background: rgba(140, 123, 255, .5); }
+.jn-cell.has.l3 { background: rgba(140, 123, 255, .75); }
+.jn-cell.today { border-color: #BDB2FF; }
+.jn-cell.picked { border-color: #fff; }
+.jn-cell i { position: absolute; right: 4px; bottom: 3px; font: 800 10px/1 var(--font); font-style: normal; opacity: .85; }
+.jn-peek { display: grid; gap: 6px; padding: 12px 14px; border-radius: 18px; background: rgba(255, 255, 255, .08); }
+.jn-peek-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.jn-peek-head b { font: 800 15px/1.2 var(--font); }
+.jn-mini { margin: 0; padding-left: 10px; border-left: 3px solid #8C7BFF; font: 500 14px/1.4 var(--font); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.jn-more { margin: 0; font: 600 12px/1 var(--font); color: #BDB2FF; }
+.jn-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.jn-stats div { display: grid; justify-items: center; gap: 4px; padding: 10px 4px; border-radius: 16px; background: rgba(255, 255, 255, .08); }
+.jn-stats b { font: 800 18px/1 var(--font); }
+.jn-stats span { font: 600 11px/1.1 var(--font); opacity: .65; text-align: center; }
+.jn-days { display: grid; gap: 6px; }
+.jn-wday { all: unset; box-sizing: border-box; display: flex; align-items: flex-start; gap: 12px; padding: 10px 12px; border-radius: 16px; background: rgba(255, 255, 255, .06); cursor: pointer; color: #fff; }
+.jn-wday.has { background: rgba(140, 123, 255, .16); }
+.jn-wday.today { box-shadow: inset 0 0 0 2px #BDB2FF; }
+.jn-wday:disabled { opacity: .35; cursor: default; }
+.jn-wname { display: grid; gap: 2px; width: 52px; flex: none; }
+.jn-wname b { font: 800 14px/1.1 var(--font); }
+.jn-wname small { font: 600 11px/1.1 var(--font); opacity: .6; }
+.jn-wbody { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.jn-wbody em { font: 500 13px/1.3 var(--font); opacity: .45; font-style: normal; }
+.jn-wnote { font: 500 13.5px/1.35 var(--font); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.jn-wsparks { display: grid; justify-items: end; font: 800 15px/1 var(--font); color: #FFB066; }
+.jn-wsparks small { font: 600 10px/1.2 var(--font); opacity: .8; color: #fff; }
+.jn-fires { display: grid; gap: 6px; padding: 12px 14px; border-radius: 18px; background: rgba(255, 255, 255, .07); }
+.jn-fires h3 { margin: 0 0 2px; font: 800 12px/1 var(--font); letter-spacing: .08em; text-transform: uppercase; color: #BDB2FF; }
+.jn-frow { display: flex; align-items: center; gap: 8px; font: 650 14px/1.2 var(--font); }
+.jn-frow i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.jn-frow span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jn-frow small { font: 500 12px/1 var(--font); opacity: .7; }

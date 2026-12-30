@@ -14,7 +14,7 @@ import { CollectionScreen } from './campfire3d/CollectionScreen';
 import { RankingScreen } from './campfire3d/RankingScreen';
 import { TasksScreen } from './campfire3d/TasksScreen';
 import { JournalScreen } from './campfire3d/JournalScreen';
-import { addDays, saveEntry, type JournalEntry } from './campfire3d/journal';
+import { addDays, addNote, editNote, removeNote, type JournalEntry } from './campfire3d/journal';
 import { addThought, bubblesOf, patchThought, removeThought, type Look } from './campfire3d/thoughts';
 import { ThoughtEditor } from './campfire3d/ThoughtEditor';
 import { ThoughtsSheet } from './campfire3d/ThoughtsSheet';
@@ -1378,7 +1378,9 @@ export default function Campfire3DPreview() {
           fires={shown.map((f) => ({ id: f.area.id, name: f.area.name, swatch: PALETTES[f.color].swatch }))}
           events={events}
           ash={shown.flatMap((f) => (f.ash ?? []).map((a) => ({ fireId: f.area.id, doneAt: a.doneAt })))}
-          onSave={(day, patch) => setJournal((all) => saveEntry(all, day, patch, Date.now()))}
+          onAdd={(day, text) => setJournal((all) => addNote(all, day, text, Date.now(), `n${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`))}
+          onEdit={(day, id, text) => setJournal((all) => editNote(all, day, id, text, Date.now()))}
+          onRemove={(day, id) => setJournal((all) => removeNote(all, day, id, Date.now()))}
           onClose={() => setJournalOpen(false)}
         />
       )}
