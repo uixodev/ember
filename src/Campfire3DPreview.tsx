@@ -35,7 +35,7 @@ import { useCloud } from './cloud/useCloud';
 import { LEVEL_NAMES, formatSpan, formatWhen } from './engine/format';
 import { DEFAULT_ACTIVE_HOURS, type Level as HeatLevel } from './engine/heat';
 import { CampfireWorld, FIRE_STYLES, MAX_FIRES, layoutFires, type GroundGem, type DragState, type FireStyle, type LabelPos, type Level, type Size } from './campfire3d/world';
-import { CREATURE_IDS, CREATURE_NAMES, PET_NAMES, autoCreature, type CreatureId, type PetId } from './campfire3d/creatures';
+import { CREATURE_IDS, CREATURE_NAMES, autoCreature, type CreatureId, type PetId } from './campfire3d/creatures';
 import { PALETTES, PALETTE_IDS, type PaletteId } from './campfire3d/palettes';
 import { STICKS, type StickKind } from './campfire3d/sticks';
 import type { FeedEntry } from './store/store';
