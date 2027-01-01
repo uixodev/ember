@@ -19,12 +19,11 @@ export type Level = 0 | 1 | 2 | 3;
 export type Size = 1 | 2 | 3 | 4;
 
 /** How the flames look and move. */
-export type FireStyle = 'camp' | 'inferno' | 'torch' | 'swirl' | 'wisp' | 'candle' | 'crystal' | 'bonfire' | 'ring' | 'fountain' | 'twin' | 'nova' | 'lotus' | 'meadow' | 'halo' | 'fireflies' | 'crown' | 'tornado' | 'helix' | 'henge' | 'volcano' | 'rose' | 'trio' | 'comet'
-  | 'liquid' | 'ghost' | 'pixel' | 'spark' | 'floating' | 'ribbon' | 'star' | 'magic' | 'icicle' | 'melting' | 'aurora' | 'bubbles' | 'heart' | 'explosion' | 'vertical' | 'cloud' | 'flicker';
+export type FireStyle = 'camp' | 'inferno' | 'torch' | 'swirl' | 'wisp' | 'candle' | 'crystal' | 'bonfire' | 'ring' | 'fountain' | 'twin' | 'nova' | 'lotus' | 'meadow' | 'halo' | 'fireflies' | 'crown' | 'tornado' | 'helix' | 'henge' | 'volcano' | 'rose' | 'trio' | 'comet';
 /** Styles whose flames float and drift in the air instead of standing on the coals. */
-const FLOATING: ReadonlySet<FireStyle> = new Set<FireStyle>(['wisp', 'halo', 'fireflies', 'comet', 'ghost', 'spark', 'floating', 'magic', 'bubbles', 'flicker']);
+const FLOATING: ReadonlySet<FireStyle> = new Set<FireStyle>(['wisp', 'halo', 'fireflies', 'comet']);
 /** Styles whose whole flame group slowly turns. */
-const SPINNING: Partial<Record<FireStyle, number>> = { swirl: 1.15, crystal: 0.35, tornado: 2.1, helix: 0.9, crown: -0.3, comet: 0, ribbon: 0.7, star: 0.25 };
+const SPINNING: Partial<Record<FireStyle, number>> = { swirl: 1.15, crystal: 0.35, tornado: 2.1, helix: 0.9, crown: -0.3, comet: 0 };
 export const FIRE_STYLES: { id: FireStyle; name: string }[] = [
   { id: 'camp', name: 'Campfire' }, { id: 'inferno', name: 'Inferno' }, { id: 'torch', name: 'Torch' }, { id: 'swirl', name: 'Swirl' },
   { id: 'wisp', name: 'Wisps' }, { id: 'candle', name: 'Candle' }, { id: 'crystal', name: 'Crystal' },
@@ -33,7 +32,6 @@ export const FIRE_STYLES: { id: FireStyle; name: string }[] = [
   { id: 'halo', name: 'Halo' }, { id: 'fireflies', name: 'Fireflies' }, { id: 'crown', name: 'Crown' }, { id: 'tornado', name: 'Tornado' },
   { id: 'helix', name: 'Helix' }, { id: 'henge', name: 'Henge' }, { id: 'volcano', name: 'Volcano' }, { id: 'rose', name: 'Rose' },
   { id: 'trio', name: 'Trio' }, { id: 'comet', name: 'Comet' },
-  { id: 'liquid', name: 'Liquid fire' }, { id: 'ghost', name: 'Ghost flame' }, { id: 'pixel', name: 'Pixel fire' }, { id: 'spark', name: 'Spark fire' }, { id: 'floating', name: 'Floating flame' }, { id: 'ribbon', name: 'Ribbon fire' }, { id: 'star', name: 'Star fire' }, { id: 'magic', name: 'Magic flame' }, { id: 'icicle', name: 'Icicle fire' }, { id: 'melting', name: 'Melting fire' }, { id: 'aurora', name: 'Aurora fire' }, { id: 'bubbles', name: 'Bubbles fire' }, { id: 'heart', name: 'Heart fire' }, { id: 'explosion', name: 'Explosion fire' }, { id: 'vertical', name: 'Vertical fire' }, { id: 'cloud', name: 'Cloud fire' }, { id: 'flicker', name: 'Flicker fire' },
 ];
 
 export interface FireSpec {
@@ -421,70 +419,6 @@ export class CampfireWorld {
       ring(1, 0, 1.5, 1.7, 0.7, 'round'); ring(5, 0.22, 1.25, 1.5, 0.95, 'round', undefined, -0.35); ring(7, 0.45, 0.95, 1.2, 1, 'round', undefined, -0.3); ring(9, 0.68, 0.6, 0.85, 1, 'round', undefined, -0.2);
     } else if (style === 'trio') {
       for (const [cx, cz, hh] of [[0, -0.5, 1.9], [-0.55, 0.38, 1.4], [0.55, 0.38, 1.4]] as const) { ring(1, 0, hh, hh + 0.2, 0.85, 'round', undefined, undefined, cx, cz); ring(4, 0.2, hh * 0.5, hh * 0.75, 0.75, 'round', undefined, undefined, cx, cz); }
-    } else if (style === 'liquid') {
-      // a flowing mass: wide at the base, tongues leaning this way and that like poured fire
-      ring(1, 0, 1.5, 1.8, 0.9); ring(5, 0.32, 0.9, 1.5, 1.05, 'round', 1.6, 0.35); ring(8, 0.62, 0.4, 0.85, 1.15, 'round', 1.4, 0.55);
-    } else if (style === 'ghost') {
-      // tall, thin flames that drift up and sway like smoke
-      for (let i = 0; i < 6; i++) out.push({ x: 0, z: 0, w: 0.34 - i * 0.02, h: 1.7 - i * 0.14, shape: 'slim', speed: 0.9 + r() * 0.5, orbitR: 0.08 + i * 0.05, orbitA: i * 1.1, hover: 0.05 + i * 0.16 });
-    } else if (style === 'pixel') {
-      // blocky fire: flames on a grid, each column a step lower than the middle
-      for (let gx = -2; gx <= 2; gx++) for (let gz = -1; gz <= 1; gz++) out.push({ x: gx * 0.24, z: gz * 0.24, w: 0.27, h: Math.max(0.35, 1.7 - Math.abs(gx) * 0.42 - Math.abs(gz) * 0.32 - r() * 0.25), shape: 'crystal', speed: 3.2 });
-    } else if (style === 'spark') {
-      // a small flame with sparks of fire flying round it
-      out.push({ x: 0, z: 0, w: 0.5, h: 1.2, shape: 'round', speed: 1.6 });
-      for (let i = 0; i < 10; i++) out.push({ x: 0, z: 0, w: 0.09 + r() * 0.05, h: 0.14 + r() * 0.1, shape: 'round', speed: 2.4, orbitR: 0.2 + r() * 0.7, orbitA: r() * 6.28, hover: 0.4 + r() * 1.7 });
-    } else if (style === 'floating') {
-      // five separate flames hanging in the air, one above the other
-      out.push({ x: 0, z: 0, w: 0.36, h: 0.8, shape: 'round', speed: 1.5, orbitR: 0, orbitA: 0, hover: 0.3 });
-      [[0.3, 0.75, 0.55], [-0.28, 0.9, 0.7], [0.18, 1.2, 0.5], [-0.2, 1.5, 0.42], [0.05, 1.8, 0.34]].forEach(([x, hv, h], i) => out.push({ x: 0, z: 0, w: 0.26 - i * 0.02, h: h as number, shape: 'round', speed: 1.4 + i * 0.2, orbitR: Math.abs(x as number), orbitA: (x as number) > 0 ? 0 : Math.PI, hover: hv as number }));
-    } else if (style === 'ribbon') {
-      // one flowing band that winds up like a ribbon
-      for (let i = 0; i < 16; i++) { const a = i * 0.55; const rad = 0.55 - i * 0.012; out.push({ x: Math.cos(a) * rad, z: Math.sin(a) * rad, w: 0.36, h: 0.4 + i * 0.09, shape: 'slim', speed: 2, lean: 0.22 }); }
-      ring(1, 0, 0.6, 0.8, 0.6, 'round');
-    } else if (style === 'star') {
-      // a tall core with rays of fire pointing out
-      ring(1, 0, 2.1, 2.3, 0.55, 'crystal', 1.2);
-      for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; out.push({ x: Math.cos(a) * 0.12, z: Math.sin(a) * 0.12, w: 0.24, h: i % 2 ? 0.95 : 1.4, shape: 'crystal', speed: 1.3, lean: 1.2 }); }
-    } else if (style === 'magic') {
-      // a flame with two rings of small flames orbiting it at different heights
-      out.push({ x: 0, z: 0, w: 0.5, h: 1.6, shape: 'round', speed: 1.4 });
-      for (let i = 0; i < 6; i++) out.push({ x: 0, z: 0, w: 0.16, h: 0.3, shape: 'round', speed: 2, orbitR: 0.8, orbitA: (i / 6) * Math.PI * 2, hover: 0.6 });
-      for (let i = 0; i < 5; i++) out.push({ x: 0, z: 0, w: 0.13, h: 0.25, shape: 'round', speed: 2.2, orbitR: 0.55, orbitA: (i / 5) * Math.PI * 2 + 0.5, hover: 1.5 });
-    } else if (style === 'icicle') {
-      // spikes of different heights, straight up, no lean
-      for (let i = 0; i < 14; i++) { const a = r() * Math.PI * 2, d = Math.sqrt(r()) * 0.8; out.push({ x: Math.cos(a) * d, z: Math.sin(a) * d, w: 0.18 + r() * 0.1, h: 0.7 + r() * 1.5, shape: 'crystal', speed: 0.5, lean: 0 }); }
-    } else if (style === 'melting') {
-      // a tall flame over a wide low skirt, with drips at the edge
-      ring(1, 0, 1.4, 1.7, 0.95); ring(4, 0.25, 0.9, 1.2, 1); ring(8, 0.62, 0.3, 0.5, 1.2, 'round', undefined, -0.2);
-      ring(9, 0.98, 0.16, 0.34, 0.45, 'slim', 0.8);
-    } else if (style === 'aurora') {
-      // a curtain: flames in an arc, each one tall and thin
-      for (let i = 0; i < 11; i++) { const a = (i / 10 - 0.5) * 2.2; out.push({ x: Math.sin(a) * 0.85, z: -0.35 + Math.cos(a) * 0.35 - 0.3, w: 0.46, h: 1.2 + Math.sin(i * 1.3) * 0.5 + 0.4, shape: 'slim', speed: 0.9 + (i % 3) * 0.3 }); }
-      ring(2, 0.15, 0.5, 0.8, 0.7, 'round', undefined, undefined, 0, 0.2);
-    } else if (style === 'bubbles') {
-      // a flame with round little flames rising from it like bubbles
-      out.push({ x: 0, z: 0, w: 0.55, h: 1.35, shape: 'round', speed: 1.6 });
-      ring(4, 0.25, 0.7, 1.0, 0.85);
-      for (let i = 0; i < 7; i++) out.push({ x: 0, z: 0, w: 0.2 + r() * 0.08, h: 0.24 + r() * 0.1, shape: 'core', speed: 1.4, orbitR: 0.2 + r() * 0.6, orbitA: r() * 6.28, hover: 0.5 + r() * 1.5 });
-    } else if (style === 'heart') {
-      // flames standing along the outline of a heart
-      for (let i = 0; i < 18; i++) { const t = (i / 18) * Math.PI * 2; const hx = 16 * Math.pow(Math.sin(t), 3) / 16, hz = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 16; out.push({ x: hx * 0.78, z: hz * 0.78 - 0.1, w: 0.4, h: 0.85 + r() * 0.35, shape: 'round', speed: 1.6, lean: 0.15 }); }
-      ring(1, 0, 0.5, 0.7, 0.7, 'round', undefined, undefined, 0, -0.1);
-    } else if (style === 'explosion') {
-      // a burst: spikes thrown out in every direction, a bright core in the middle
-      ring(1, 0, 1.7, 2, 0.8, 'crystal', 1.8);
-      for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2 + r() * 0.3; out.push({ x: Math.cos(a) * 0.16, z: Math.sin(a) * 0.16, w: 0.2 + r() * 0.08, h: 0.8 + r() * 1.2, shape: 'crystal', speed: 3, lean: 0.55 + r() * 0.6 }); }
-    } else if (style === 'vertical') {
-      // one very tall narrow column
-      ring(1, 0, 2.9, 3.3, 0.5, 'slim', 2.2); ring(4, 0.12, 1.6, 2.3, 0.45, 'slim', 2.6); ring(5, 0.25, 0.7, 1.2, 0.5, 'slim', 3);
-    } else if (style === 'cloud') {
-      // soft, wide, overlapping puffs of flame
-      ring(5, 0.4, 0.9, 1.3, 1.6, 'round', 1, -0.1); ring(7, 0.75, 0.5, 0.85, 1.5, 'round', 1, -0.15); ring(1, 0, 1.2, 1.4, 1.6);
-    } else if (style === 'flicker') {
-      // three little flames that dance quickly
-      [[0, 0.9, 1.0], [-0.4, 0.55, 0.7], [0.4, 0.6, 0.75]].forEach(([x, hv, h], i) => out.push({ x: 0, z: 0, w: 0.3, h: h as number, shape: 'round', speed: 4.2 + i, orbitR: Math.abs(x as number), orbitA: (x as number) >= 0 ? 0 : Math.PI, hover: hv as number }));
-      for (let i = 0; i < 3; i++) out.push({ x: 0, z: 0, w: 0.12, h: 0.22, shape: 'round', speed: 5, orbitR: 0.3 + i * 0.2, orbitA: i * 2.1, hover: 1.4 + i * 0.3 });
     } else {
       // wisps: small flames that float and drift around above the coals
       for (let i = 0; i < 8; i++) out.push({ x: 0, z: 0, w: 0.26 + r() * 0.08, h: 0.5 + r() * 0.3, shape: 'slim', speed: 1.4 + r(), orbitR: 0.28 + r() * 0.5, orbitA: r() * 6.28, hover: 0.5 + r() * 0.9 });
