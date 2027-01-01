@@ -19,7 +19,7 @@ export type Level = 0 | 1 | 2 | 3;
 export type Size = 1 | 2 | 3 | 4;
 
 /** How the flames look and move. */
-export type FireStyle = 'camp' | 'inferno' | 'torch' | 'swirl' | 'wisp' | 'candle' | 'crystal' | 'bonfire' | 'ring' | 'fountain' | 'twin' | 'nova' | 'lotus' | 'meadow' | 'halo' | 'fireflies' | 'crown' | 'tornado' | 'helix' | 'henge' | 'volcano' | 'rose' | 'trio' | 'comet' | 'whirl';
+export type FireStyle = 'camp' | 'inferno' | 'torch' | 'swirl' | 'wisp' | 'candle' | 'crystal' | 'bonfire' | 'ring' | 'fountain' | 'twin' | 'nova' | 'lotus' | 'meadow' | 'halo' | 'fireflies' | 'crown' | 'tornado' | 'helix' | 'henge' | 'volcano' | 'rose' | 'trio' | 'comet' | 'whirl' | 'magic';
 /** Styles whose flames float and drift in the air instead of standing on the coals. */
 const FLOATING: ReadonlySet<FireStyle> = new Set<FireStyle>(['wisp', 'halo', 'fireflies', 'comet']);
 /** Styles whose whole flame group slowly turns. */
@@ -32,7 +32,7 @@ export const FIRE_STYLES: { id: FireStyle; name: string }[] = [
   { id: 'halo', name: 'Halo' }, { id: 'fireflies', name: 'Fireflies' }, { id: 'crown', name: 'Crown' }, { id: 'tornado', name: 'Tornado' },
   { id: 'helix', name: 'Helix' }, { id: 'henge', name: 'Henge' }, { id: 'volcano', name: 'Volcano' }, { id: 'rose', name: 'Rose' },
   { id: 'trio', name: 'Trio' }, { id: 'comet', name: 'Comet' },
-  { id: 'whirl', name: 'Whirl' },
+  { id: 'whirl', name: 'Whirl' }, { id: 'magic', name: 'Magic flame' },
 ];
 
 export interface FireSpec {
@@ -341,6 +341,8 @@ export class CampfireWorld {
   /** Apply a fire's colour: flames, coals and the glow on the ground. */
   private paint(f: FireObj, id: PaletteId): void {
     f.tongues.forEach((t) => { t.mesh.geometry = this.flameFor(id, t.shape); });
+    const mk = f.flames.userData.magic as ReturnType<CampfireWorld['magicKit']> | undefined;
+    if (mk) { mk.mats[0].color.set(PALETTES[id].ramp[1]); mk.mats[1].color.set(PALETTES[id].ramp[0]); mk.sprites.forEach((m) => m.color.set(PALETTES[id].ramp[1])); }
     this.dropCreature(f);
     f.coals.forEach((c) => (c.material as THREE.MeshStandardMaterial).emissive.setHex(PALETTES[id].coal));
     const mat = f.hotPool.material as THREE.MeshBasicMaterial;
@@ -350,6 +352,41 @@ export class CampfireWorld {
   }
 
   // ---- building -------------------------------------------------------------------------------
+
+  /** The extras of the Magic flame: a tilted glowing ring with a bead running round it, and four sparkles. */
+  private magicKit(color: PaletteId): { group: THREE.Group; pivot: THREE.Group; bead: THREE.Mesh; stars: THREE.Sprite[]; mats: THREE.MeshBasicMaterial[]; sprites: THREE.SpriteMaterial[] } {
+    const group = new THREE.Group();
+    const ramp = PALETTES[color].ramp;
+    const ringMat = new THREE.MeshBasicMaterial({ color: ramp[1], side: THREE.DoubleSide });
+    const beadMat = new THREE.MeshBasicMaterial({ color: ramp[0] });
+    const pivot = new THREE.Group();
+    pivot.position.y = 0.85;
+    const tilt = new THREE.Group();
+    tilt.rotation.x = -Math.PI / 2 + 0.55;
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.98, 1.08, 72), ringMat);
+    const bead = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), beadMat);
+    tilt.add(ring, bead);
+    pivot.add(tilt);
+    group.add(pivot);
+    this.disposables.push(ring.geometry, bead.geometry, ringMat, beadMat);
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d')!;
+    g.fillStyle = '#ffffff';
+    g.beginPath();
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 - Math.PI / 2, r = i % 2 ? 7 : 30; g.lineTo(32 + Math.cos(a) * r, 32 + Math.sin(a) * r); }
+    g.closePath(); g.fill();
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    this.textures.push(tex);
+    const sprites: THREE.SpriteMaterial[] = [];
+    const stars: THREE.Sprite[] = [];
+    [[-1.15, 1.55, 0.2, 0.34], [1.05, 1.95, -0.1, 0.26], [0.9, 0.45, 0.5, 0.2], [-0.8, 0.3, -0.6, 0.16]].forEach(([x, y, z, sc]) => {
+      const m = new THREE.SpriteMaterial({ map: tex, color: ramp[1], depthWrite: false });
+      const sp = new THREE.Sprite(m);
+      sp.position.set(x, y, z); sp.scale.setScalar(sc); sp.userData.base = sc;
+      group.add(sp); stars.push(sp); sprites.push(m); this.disposables.push(m);
+    });
+    return { group, pivot, bead, stars, mats: [ringMat, beadMat], sprites };
+  }
 
   /** Where the flames of each style stand, and how big they are. */
   private tonguePlan(style: FireStyle, r: () => number): { x: number; z: number; w: number; h: number; shape: FlameShape; speed?: number; orbitR?: number; orbitA?: number; hover?: number; lean?: number }[] {
@@ -424,6 +461,12 @@ export class CampfireWorld {
       // a ring of curling flames, all swinging the same way round
       for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; out.push({ x: Math.cos(a) * 0.5, z: Math.sin(a) * 0.5, w: 0.72, h: 1.5, shape: 'curl', speed: 1.3 }); }
       out.push({ x: 0, z: 0, w: 0.45, h: 0.8, shape: 'round', speed: 1.5 });
+    } else if (style === 'magic') {
+      // a tall flame with a swoosh on each side, like the fire in a spell: a ring and sparkles are added around it
+      out.push({ x: 0, z: 0, w: 0.62, h: 2.2, shape: 'round', speed: 1.3 });
+      out.push({ x: -0.34, z: 0.05, w: 1.0, h: 1.7, shape: 'curlL', speed: 1.6 });
+      out.push({ x: 0.34, z: -0.05, w: 1.0, h: 1.5, shape: 'curl', speed: 1.8 });
+      out.push({ x: 0, z: 0.1, w: 0.5, h: 0.8, shape: 'core', speed: 2 });
     } else {
       // wisps: small flames that float and drift around above the coals
       for (let i = 0; i < 8; i++) out.push({ x: 0, z: 0, w: 0.3 + r() * 0.08, h: 0.55 + r() * 0.3, shape: i % 2 ? 'curl' : 'curlL', speed: 1.4 + r(), orbitR: 0.28 + r() * 0.5, orbitA: r() * 6.28, hover: 0.5 + r() * 0.9 });
@@ -478,6 +521,8 @@ export class CampfireWorld {
       fireGroup.add(m);
       tongues.push({ mesh: m, shape: p.shape, baseW: p.w, baseH: p.h, phase: r() * 10, speed: p.speed ?? 1.6 + r() * 1.6, need: n / plan.length, x: p.x, z: p.z, orbitR: p.orbitR ?? 0, orbitA: p.orbitA ?? 0, hover: p.hover ?? 0, lean: p.lean ?? NaN });
     });
+
+    if (spec.style === 'magic') { const kit = this.magicKit(spec.color); fireGroup.add(kit.group); fireGroup.userData.magic = kit; }
 
     const hotPool = new THREE.Mesh(this.discGeo, new THREE.MeshBasicMaterial({ map: this.poolFor(spec.color), transparent: true, depthWrite: false, opacity: 0 }));
     const coldPool = new THREE.Mesh(this.discGeo, new THREE.MeshBasicMaterial({ map: this.coldTex, transparent: true, depthWrite: false, opacity: 0 }));
@@ -958,6 +1003,7 @@ export class CampfireWorld {
           }
           flames.add(mesh);
         }
+        if (id === 'magic') { const kit = this.magicKit(color); flames.add(kit.group); kit.pivot.rotation.y = 0.6; kit.stars.forEach((sp) => { sp.scale.setScalar(sp.userData.base * 1.2); }); }
         group.rotation.y = 0.4;
         scene.add(group);
         this.renderer.setRenderTarget(rt);
@@ -1364,6 +1410,17 @@ export class CampfireWorld {
             tg.mesh.rotation.x = 0.08 * Math.cos(t * tg.speed * 0.8 + tg.phase) * amp + (tg.z / len) * tg.lean;
           }
         }
+      }
+      const mk = f.flames.userData.magic as ReturnType<CampfireWorld['magicKit']> | undefined;
+      if (mk) {
+        const on = Math.min(1, F * 1.3);
+        mk.group.visible = on > 0.05;
+        mk.group.scale.setScalar(0.4 + 0.6 * on);
+        mk.pivot.rotation.y = calm ? 0.6 : t * 0.5;
+        mk.pivot.rotation.z = calm ? 0 : Math.sin(t * 0.9) * 0.08;
+        const ba = calm ? 0 : t * 2.2;
+        mk.bead.position.set(Math.cos(ba) * 1.03, Math.sin(ba) * 1.03, 0);
+        mk.stars.forEach((sp, i) => { sp.scale.setScalar(sp.userData.base * (calm ? 1 : 0.65 + 0.45 * Math.sin(t * 2.4 + i * 1.7))); });
       }
       if (!calm && this.atmo.wind > 0.02) { const lean = this.atmo.lean(t + f.index * 0.7); for (const tg of f.tongues) if (tg.mesh.visible) tg.mesh.rotation.z += lean * (style === 'crystal' ? 0.2 : 1); }
       this.updateLogs(f, dt, t);
