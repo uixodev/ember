@@ -443,6 +443,9 @@ export default function Campfire3DPreview() {
 
   // every creature is open: "auto" gives each fire its own
   const resolveCreature = (c: Fire['creature'], id: string): CreatureId | 'none' => (c === 'none' ? 'none' : c !== 'auto' ? c : autoCreature(id));
+  // which fires already use each colour and creature, so the pickers can show it
+  const usedColors = useMemo(() => { const m = new Map<string, string[]>(); for (const f of shown) m.set(f.color, [...(m.get(f.color) ?? []), f.area.name || 'Unnamed']); return m; }, [shown]);
+  const usedCreatures = useMemo(() => { const m = new Map<string, string[]>(); for (const f of shown) { const c = resolveCreature(f.creature, f.area.id); if (c !== 'none') m.set(c, [...(m.get(c) ?? []), f.area.name || 'Unnamed']); } return m; }, [shown]);
   useEffect(() => {
     worldRef.current?.setFires(shown.map((f) => ({ id: f.area.id, level: f.level, progress: f.progress, size: f.size, color: f.color, style: f.style, creature: resolveCreature(f.creature, f.area.id), pos: f.pos, tier: f.tier, ruin: f.ruin, smoke: f.smoke, frozen: f.frozen, focus: f.focus, glow: !!(f.glow && f.glow > now), heat: f.pct, logs: f.burning?.map((b) => ({ id: b.id, kind: b.kind })) })));
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1039,12 +1042,17 @@ export default function Campfire3DPreview() {
                 </>
               )}
               {tab === 'colour' && (
+                <>
                 <div className="c3-swatches" role="radiogroup" aria-label="Fire colour">
                   {PALETTE_IDS.map((id) => (
-                    <button key={id} type="button" role="radio" aria-checked={chosen.color === id} aria-label={PALETTES[id].name} title={PALETTES[id].name}
-                      className={`c3-swatch${chosen.color === id ? ' on' : ''}`} style={{ background: PALETTES[id].swatch }} onClick={() => patch({ color: id })} />
+                    <button key={id} type="button" role="radio" aria-checked={chosen.color === id} aria-label={`${PALETTES[id].name}${usedColors.get(id) ? `, used by ${usedColors.get(id)!.join(', ')}` : ', not used yet'}`} title={`${PALETTES[id].name}${usedColors.get(id) ? ` · used by ${usedColors.get(id)!.join(', ')}` : ' · not used yet'}`}
+                      className={`c3-swatch${chosen.color === id ? ' on' : ''}`} style={{ background: PALETTES[id].swatch }} onClick={() => patch({ color: id })}>
+                      {usedColors.get(id) && <i className="c3-used">{usedColors.get(id)!.length}</i>}
+                    </button>
                   ))}
                 </div>
+                <span className="camp-size-note">The number shows how many fires use a colour; no number means it is free. {PALETTE_IDS.filter((id) => !usedColors.has(id)).length} of {PALETTE_IDS.length} are still free.{(usedColors.get(chosen.color)?.length ?? 0) > 1 ? ` ${PALETTES[chosen.color].name} is on ${usedColors.get(chosen.color)!.length} fires: ${usedColors.get(chosen.color)!.join(', ')}.` : ''}</span>
+                </>
               )}
               {tab === 'style' && (
                 <div className="c3-picks" role="radiogroup" aria-label="Fire style">
@@ -1066,10 +1074,11 @@ export default function Campfire3DPreview() {
                             : creatureIcons[c] ? <img src={creatureIcons[c]} alt="" draggable={false} /> : <i className="c3-pick-wait" />}
                         </span>
                         <b>{c === 'auto' ? 'Auto' : c === 'none' ? 'None' : CREATURE_NAMES[c]}</b>
+                        {c !== 'auto' && c !== 'none' && usedCreatures.get(c) && <i className="c3-used" title={`Used by ${usedCreatures.get(c)!.join(', ')}`}>{usedCreatures.get(c)!.length}</i>}
                       </button>
                     ))}
                   </div>
-                  <span className="camp-size-note">A creature of fire stands on a fire when it is Hot.</span>
+                  <span className="camp-size-note">A creature of fire stands on a fire when it is Hot. The number shows how many fires already have that creature; no number means it is free. Auto picks one for you: it is counted too.{(() => { const cr = resolveCreature(chosen.creature, chosen.area.id); const u = cr === 'none' ? undefined : usedCreatures.get(cr); return u && u.length > 1 ? ` ${CREATURE_NAMES[cr as CreatureId]} is on ${u.length} fires: ${u.join(', ')}.` : ''; })()}</span>
                 </>
               )}
             </div>

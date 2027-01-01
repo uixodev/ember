@@ -1112,3 +1112,7 @@ button.c3-line { padding: 0; min-height: 28px; margin: 0; }
   .c3-side { bottom: calc(var(--c3-bottom, 220px) + 18px); }
 }
 @media (min-width: 900px) { .c3-focus.compact { width: 420px; } }
+/* how many fires already use this colour or creature */
+.c3-swatch, .c3-pick { position: relative; }
+.c3-used { position: absolute; top: -5px; right: -5px; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; background: #1F1A5C; border: 1.5px solid #fff; color: #fff; font: 800 11px/17px var(--font); font-style: normal; text-align: center; pointer-events: none; }
+.c3-pick.on .c3-used { background: #8C7BFF; }
