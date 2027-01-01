@@ -8,7 +8,8 @@ export type PaletteId =
   | 'rose' | 'pink' | 'magenta' | 'orchid' | 'purple' | 'violet' | 'lavender' | 'black' | 'obsidian' | 'mahogany'
   | 'copper' | 'ember' | 'citrus' | 'forest' | 'emerald' | 'jade' | 'cyan' | 'turquoise' | 'arctic' | 'cobalt' | 'midnight' | 'silver'
   | 'olive' | 'wine' | 'pistachio' | 'peach' | 'steel' | 'electric' | 'plum' | 'neon' | 'moss' | 'sunflower' | 'raspberry' | 'spruce' | 'bubblegum' | 'fuchsia'
-  | 'sunset' | 'ocean' | 'toxic' | 'northern' | 'candy' | 'royal' | 'glacier' | 'twilight' | 'dragon' | 'peacock' | 'berry' | 'tropical';
+  | 'sunset' | 'ocean' | 'toxic' | 'northern' | 'candy' | 'royal' | 'glacier' | 'twilight' | 'dragon' | 'peacock' | 'berry' | 'tropical'
+  | 'inferno' | 'lagoon' | 'cottoncandy' | 'galaxy' | 'lemonade' | 'frostbite' | 'spring' | 'autumn' | 'polar' | 'cyber' | 'blueberry' | 'mermaid' | 'firefly' | 'inkwell' | 'wildfire' | 'moonlit' | 'grape' | 'coral' | 'neoncity' | 'honey' | 'eclipse' | 'radioactive' | 'bonfire' | 'sakura';
 
 export interface Palette {
   id: PaletteId;
@@ -123,6 +124,30 @@ const COMBOS: { id: PaletteId; name: string; base: PaletteId; tip: PaletteId }[]
   { id: 'peacock', name: 'Peacock', base: 'emerald', tip: 'sapphire' },
   { id: 'berry', name: 'Berry', base: 'raspberry', tip: 'plum' },
   { id: 'tropical', name: 'Tropical', base: 'citrus', tip: 'turquoise' },
+  { id: 'inferno', name: 'Inferno', base: 'lava', tip: 'gold' },
+  { id: 'lagoon', name: 'Lagoon', base: 'turquoise', tip: 'blue' },
+  { id: 'cottoncandy', name: 'Cotton candy', base: 'peach', tip: 'sky' },
+  { id: 'galaxy', name: 'Galaxy', base: 'violet', tip: 'magenta' },
+  { id: 'lemonade', name: 'Lemonade', base: 'citrus', tip: 'pink' },
+  { id: 'frostbite', name: 'Frostbite', base: 'crimson', tip: 'ice' },
+  { id: 'spring', name: 'Spring', base: 'pistachio', tip: 'rose' },
+  { id: 'autumn', name: 'Autumn', base: 'copper', tip: 'forest' },
+  { id: 'polar', name: 'Polar', base: 'ice', tip: 'violet' },
+  { id: 'cyber', name: 'Cyber', base: 'neon', tip: 'fuchsia' },
+  { id: 'blueberry', name: 'Blueberry', base: 'cobalt', tip: 'plum' },
+  { id: 'mermaid', name: 'Mermaid', base: 'jade', tip: 'orchid' },
+  { id: 'firefly', name: 'Firefly', base: 'gold', tip: 'green' },
+  { id: 'inkwell', name: 'Inkwell', base: 'midnight', tip: 'cyan' },
+  { id: 'wildfire', name: 'Wildfire', base: 'ember', tip: 'citrus' },
+  { id: 'moonlit', name: 'Moonlit', base: 'silver', tip: 'sapphire' },
+  { id: 'grape', name: 'Grape', base: 'purple', tip: 'lime' },
+  { id: 'coral', name: 'Coral', base: 'peach', tip: 'teal' },
+  { id: 'neoncity', name: 'Neon city', base: 'electric', tip: 'pink' },
+  { id: 'honey', name: 'Honey', base: 'amber', tip: 'mahogany' },
+  { id: 'eclipse', name: 'Eclipse', base: 'gold', tip: 'black' },
+  { id: 'radioactive', name: 'Radioactive', base: 'neon', tip: 'black' },
+  { id: 'bonfire', name: 'Bonfire', base: 'classic', tip: 'crimson' },
+  { id: 'sakura', name: 'Sakura', base: 'rose', tip: 'star' },
 ];
 const mixHex = (a: string, b: string, t: number): string => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('').toUpperCase();
 for (const c of COMBOS) {
@@ -135,7 +160,7 @@ for (const c of COMBOS) {
     sparks: [B.ramp[1], A.ramp[2], B.ramp[2]],
   };
 }
-export const COMBO_IDS: PaletteId[] = COMBOS.map((c) => c.id);
+export const COMBO_IDS: PaletteId[] = byWheel(COMBOS.map((c) => c.id));
 export const EXTRA_COLOR_IDS: PaletteId[] = byWheel(EXTRA_IDS);
 /** Every single colour a fire can have, in the order of the picker. Combinations come after these. */
 export const FIRE_COLOR_IDS: PaletteId[] = byWheel([...PALETTE_IDS, ...EXTRA_IDS]);
