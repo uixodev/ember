@@ -55,26 +55,3 @@ export function flameGeometry(ramp: string[], shape: FlameShape = 'round'): THRE
   colorize(g, shape === 'core' ? [ramp[0], ramp[0], ramp[1], ramp[1], ramp[2]] : ramp);
   return g;
 }
-
-/** A hanging drip: a round bulb at the bottom (y = -1) narrowing up to where it hangs from the flame (y = 0). Pale at the bottom. */
-export function dripGeometry(ramp: string[]): THREE.BufferGeometry {
-  const pts: THREE.Vector2[] = [];
-  for (let i = 0; i <= 18; i++) {
-    const t = i / 18;
-    const r = t < 0.42 ? 0.5 * Math.sqrt(Math.max(0, 1 - Math.pow((0.42 - t) / 0.42, 2))) : 0.5 * (1 - 0.6 * Math.pow((t - 0.42) / 0.58, 1.4));
-    pts.push(new THREE.Vector2(Math.max(0.001, r), t));
-  }
-  const g = new THREE.LatheGeometry(pts, 14);
-  colorize(g, [ramp[0], ramp[0], ramp[1], ramp[2], ramp[3]]);
-  g.translate(0, -1, 0);
-  return g;
-}
-
-/** A small round blob of fire, pale at the bottom, about 1 across, centred on the origin. */
-export function blobGeometry(ramp: string[]): THREE.BufferGeometry {
-  const g = new THREE.SphereGeometry(0.5, 14, 10);
-  g.translate(0, 0.5, 0);
-  colorize(g, [ramp[0], ramp[0], ramp[1], ramp[2], ramp[3]]);
-  g.translate(0, -0.5, 0);
-  return g;
-}
