@@ -7,13 +7,16 @@ export type PaletteId =
   | 'classic' | 'lava' | 'crimson' | 'amber' | 'gold' | 'lime' | 'green' | 'mint' | 'teal' | 'aurora' | 'sky' | 'blue' | 'sapphire' | 'ice' | 'star'
   | 'rose' | 'pink' | 'magenta' | 'orchid' | 'purple' | 'violet' | 'lavender' | 'black' | 'obsidian' | 'mahogany'
   | 'copper' | 'ember' | 'citrus' | 'forest' | 'emerald' | 'jade' | 'cyan' | 'turquoise' | 'arctic' | 'cobalt' | 'midnight' | 'silver'
-  | 'olive' | 'wine' | 'pistachio' | 'peach' | 'steel' | 'electric' | 'plum' | 'neon' | 'moss' | 'sunflower' | 'raspberry' | 'spruce' | 'bubblegum' | 'fuchsia';
+  | 'olive' | 'wine' | 'pistachio' | 'peach' | 'steel' | 'electric' | 'plum' | 'neon' | 'moss' | 'sunflower' | 'raspberry' | 'spruce' | 'bubblegum' | 'fuchsia'
+  | 'sunset' | 'ocean' | 'toxic' | 'northern' | 'candy' | 'royal' | 'glacier' | 'twilight' | 'dragon' | 'peacock' | 'berry' | 'tropical';
 
 export interface Palette {
   id: PaletteId;
   name: string;
   /** The round swatch in the picker. */
   swatch: string;
+  /** Combinations only: the second colour of the fire, shown as the other half of the swatch. */
+  swatch2?: string;
   /** Flame colour from the base up to the tip. */
   ramp: [string, string, string, string, string];
   coal: number;
@@ -22,7 +25,7 @@ export interface Palette {
   sparks: [string, string, string];
 }
 
-export const PALETTES: Record<PaletteId, Palette> = {
+export const PALETTES = {
   olive: { id: 'olive', name: 'Olive', swatch: '#777122', ramp: ['#EBEADE', '#BBB890', '#777122', '#59551A', '#413E13'], coal: 0x777122, pool: ['#4A4615', '#36330F', '#21200A'], sparks: ['#BBB890', '#777122', '#E4E3D3'] },
   wine: { id: 'wine', name: 'Wine', swatch: '#861350', ramp: ['#EDDCE5', '#C289A8', '#861350', '#640E3C', '#4A0A2C'], coal: 0x861350, pool: ['#530C32', '#3C0924', '#260516'], sparks: ['#C289A8', '#861350', '#E7D0DC'] },
   pistachio: { id: 'pistachio', name: 'Pistachio', swatch: '#E3F2A6', ramp: ['#FBFDF2', '#F1F8D2', '#E3F2A6', '#AAB67C', '#7D855B'], coal: 0xe3f2a6, pool: ['#8D9667', '#666D4B', '#40442E'], sparks: ['#F1F8D2', '#E3F2A6', '#F9FCED'] },
@@ -74,18 +77,65 @@ export const PALETTES: Record<PaletteId, Palette> = {
   cobalt: { id: 'cobalt', name: 'Cobalt', swatch: '#2F6FEB', ramp: ['#E0ECFF', '#8AB4FF', '#2F6FEB', '#1F4DBF', '#173A8E'], coal: 0x2f6feb, pool: ['#2A56C0', '#203F94', '#1F2C6A'], sparks: ['#8AB4FF', '#2F6FEB', '#FFFFFF'] },
   midnight: { id: 'midnight', name: 'Midnight', swatch: '#1B2F8A', ramp: ['#9EB8FF', '#5A7DEA', '#2F4FC4', '#1B2F8A', '#121E5E'], coal: 0x2f4fc4, pool: ['#22348E', '#1A276A', '#181F52'], sparks: ['#9EB8FF', '#5A7DEA', '#FFFFFF'] },
   silver: { id: 'silver', name: 'Silver', swatch: '#C8D2E0', ramp: ['#FFFFFF', '#EEF2F8', '#C8D2E0', '#9FAEC4', '#7886A4'], coal: 0xc8d2e0, pool: ['#7684A8', '#586688', '#3E486A'], sparks: ['#FFFFFF', '#C8D2E0', '#A9D4FF'] },
+} as Record<PaletteId, Palette>; // the two-colour fires are added below, from these
+
+/** Colours ordered round the colour wheel (reds, oranges, yellows, greens, blues, purples, pinks), by hue so neighbours look alike, then the greys and whites and blacks last. */
+const byWheel = (ids: PaletteId[]): PaletteId[] => {
+  const hsl = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
+    const sat = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+    let h = 0;
+    if (d) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return { h: ((h * 60) + 360) % 360, s: sat, l };
+  };
+  const info = ids.map((id) => ({ id, ...hsl(PALETTES[id].swatch) }));
+  const grey = info.filter((c) => c.s < 0.2).sort((a, b) => b.l - a.l);
+  // start the wheel at the pink-red edge, so the pinks sit next to the reds; then round through oranges, yellows, greens, blues and purples
+  const colour = info.filter((c) => c.s >= 0.2).sort((a, b) => ((a.h + 25) % 360) - ((b.h + 25) % 360));
+  return [...colour, ...grey].map((c) => c.id);
 };
 
-/** The order in the picker: warm colours, pinks, purples, blues, greens, then the light and dark ones. */
-export const PALETTE_IDS: PaletteId[] = [
+/** The order in the picker and in the gem book. */
+export const PALETTE_IDS: PaletteId[] = byWheel([
   'classic', 'lava', 'ember', 'crimson', 'copper', 'mahogany', 'amber', 'citrus', 'gold',
   'rose', 'pink', 'magenta', 'orchid', 'purple', 'violet', 'lavender',
   'sapphire', 'midnight', 'cobalt', 'blue', 'sky', 'cyan', 'turquoise', 'teal', 'aurora',
   'forest', 'green', 'emerald', 'jade', 'mint', 'lime',
   'arctic', 'ice', 'silver', 'star', 'black', 'obsidian',
-];
+]);
 
 /** Colours made for fires only: there is no gem of these colours. They were picked to look unlike any other colour. */
-export const EXTRA_COLOR_IDS: PaletteId[] = ['olive', 'wine', 'pistachio', 'peach', 'steel', 'electric', 'plum', 'neon', 'moss', 'sunflower', 'raspberry', 'spruce', 'bubblegum', 'fuchsia'];
-/** Every colour a fire can have, in the order of the picker. */
-export const FIRE_COLOR_IDS: PaletteId[] = [...PALETTE_IDS, ...EXTRA_COLOR_IDS];
+const EXTRA_IDS: PaletteId[] = ['olive', 'wine', 'pistachio', 'peach', 'steel', 'electric', 'plum', 'neon', 'moss', 'sunflower', 'raspberry', 'spruce', 'bubblegum', 'fuchsia'];
+
+/** Two-colour fires: the flame starts in the first colour at the base and ends in the second at the tip. Each colour
+ *  is solid, the flame just moves from one to the other. */
+const COMBOS: { id: PaletteId; name: string; base: PaletteId; tip: PaletteId }[] = [
+  { id: 'sunset', name: 'Sunset', base: 'amber', tip: 'magenta' },
+  { id: 'ocean', name: 'Ocean', base: 'cyan', tip: 'sapphire' },
+  { id: 'toxic', name: 'Toxic', base: 'lime', tip: 'purple' },
+  { id: 'northern', name: 'Northern lights', base: 'mint', tip: 'violet' },
+  { id: 'candy', name: 'Candy', base: 'pink', tip: 'sky' },
+  { id: 'royal', name: 'Royal', base: 'gold', tip: 'purple' },
+  { id: 'glacier', name: 'Glacier', base: 'arctic', tip: 'cobalt' },
+  { id: 'twilight', name: 'Twilight', base: 'ember', tip: 'violet' },
+  { id: 'dragon', name: 'Dragon', base: 'crimson', tip: 'black' },
+  { id: 'peacock', name: 'Peacock', base: 'emerald', tip: 'sapphire' },
+  { id: 'berry', name: 'Berry', base: 'raspberry', tip: 'plum' },
+  { id: 'tropical', name: 'Tropical', base: 'citrus', tip: 'turquoise' },
+];
+const mixHex = (a: string, b: string, t: number): string => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('').toUpperCase();
+for (const c of COMBOS) {
+  const A = PALETTES[c.base], B = PALETTES[c.tip];
+  PALETTES[c.id] = {
+    id: c.id, name: c.name, swatch: A.swatch, swatch2: B.swatch,
+    ramp: [A.ramp[1], A.ramp[2], mixHex(A.ramp[2], B.ramp[2], 0.5), B.ramp[2], B.ramp[3]],
+    coal: A.coal,
+    pool: [mixHex(A.pool[0], B.pool[0], 0.5), mixHex(A.pool[1], B.pool[1], 0.5), mixHex(A.pool[2], B.pool[2], 0.5)],
+    sparks: [B.ramp[1], A.ramp[2], B.ramp[2]],
+  };
+}
+export const COMBO_IDS: PaletteId[] = COMBOS.map((c) => c.id);
+export const EXTRA_COLOR_IDS: PaletteId[] = byWheel(EXTRA_IDS);
+/** Every single colour a fire can have, in the order of the picker. Combinations come after these. */
+export const FIRE_COLOR_IDS: PaletteId[] = byWheel([...PALETTE_IDS, ...EXTRA_IDS]);

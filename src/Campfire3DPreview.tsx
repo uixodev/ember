@@ -36,7 +36,7 @@ import { LEVEL_NAMES, formatSpan, formatWhen } from './engine/format';
 import { DEFAULT_ACTIVE_HOURS, type Level as HeatLevel } from './engine/heat';
 import { CampfireWorld, FIRE_STYLES, MAX_FIRES, layoutFires, type GroundGem, type DragState, type FireStyle, type LabelPos, type Level, type Size } from './campfire3d/world';
 import { CREATURE_IDS, CREATURE_NAMES, autoCreature, type CreatureId, type PetId } from './campfire3d/creatures';
-import { FIRE_COLOR_IDS, PALETTES, type PaletteId } from './campfire3d/palettes';
+import { COMBO_IDS, FIRE_COLOR_IDS, PALETTES, type PaletteId } from './campfire3d/palettes';
 import { STICKS, type StickKind } from './campfire3d/sticks';
 import type { FeedEntry } from './store/store';
 import './campfire.css';
@@ -1045,14 +1045,14 @@ export default function Campfire3DPreview() {
               {tab === 'colour' && (
                 <>
                 <div className="c3-swatches" role="radiogroup" aria-label="Fire colour">
-                  {FIRE_COLOR_IDS.map((id) => (
+                  {[...FIRE_COLOR_IDS, ...COMBO_IDS].map((id) => (
                     <button key={id} type="button" role="radio" aria-checked={chosen.color === id} aria-label={`${PALETTES[id].name}${usedColors.get(id) ? `, used by ${usedColors.get(id)!.join(', ')}` : ', not used yet'}`} title={`${PALETTES[id].name}${usedColors.get(id) ? ` · used by ${usedColors.get(id)!.join(', ')}` : ' · not used yet'}`}
-                      className={`c3-swatch${chosen.color === id ? ' on' : ''}`} style={{ background: PALETTES[id].swatch }} onClick={() => patch({ color: id })}>
+                      className={`c3-swatch${chosen.color === id ? ' on' : ''}`} style={{ background: PALETTES[id].swatch2 ? `linear-gradient(135deg, ${PALETTES[id].swatch} 50%, ${PALETTES[id].swatch2} 50%)` : PALETTES[id].swatch }} onClick={() => patch({ color: id })}>
                       {usedColors.get(id) && <i className="c3-used">{usedColors.get(id)!.length}</i>}
                     </button>
                   ))}
                 </div>
-                <span className="camp-size-note">The number shows how many fires use a colour; no number means it is free. {FIRE_COLOR_IDS.filter((id) => !usedColors.has(id)).length} of {FIRE_COLOR_IDS.length} are still free.{(usedColors.get(chosen.color)?.length ?? 0) > 1 ? ` ${PALETTES[chosen.color].name} is on ${usedColors.get(chosen.color)!.length} fires: ${usedColors.get(chosen.color)!.join(', ')}.` : ''}</span>
+                <span className="camp-size-note">The number shows how many fires use a colour; no number means it is free. {[...FIRE_COLOR_IDS, ...COMBO_IDS].filter((id) => !usedColors.has(id)).length} of {FIRE_COLOR_IDS.length + COMBO_IDS.length} are still free. The last {COMBO_IDS.length} are two-colour fires: the flame goes from one colour to the other.{(usedColors.get(chosen.color)?.length ?? 0) > 1 ? ` ${PALETTES[chosen.color].name} is on ${usedColors.get(chosen.color)!.length} fires: ${usedColors.get(chosen.color)!.join(', ')}.` : ''}</span>
                 </>
               )}
               {tab === 'style' && (
