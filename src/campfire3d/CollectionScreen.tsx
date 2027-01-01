@@ -64,6 +64,10 @@ export function CollectionScreen({ collection, onGround = 0, onFuse, onBrew, onC
         {color && (
           <div className="cl-detail" ref={detailRef}>
             <b>{PALETTES[color].name}</b>
+            {(() => {
+              const rows = Object.entries(collection.origins?.[color] ?? {}).sort((a, b) => b[1] - a[1]);
+              return rows.length ? <p className="cl-from"><span>Found at</span>{rows.map(([name, n]) => <em key={name}>{name} <i>×{n}</i></em>)}</p> : <p className="cl-from"><span>Found at</span><em>no record yet, new gems will show where they come from</em></p>;
+            })()}
             {[...RARITIES].reverse().map((r) => {
               const n = availableGems(collection, color, r.id) - picks.filter((k) => k === `${color}:${r.id}`).length;
               const f = r.id === 'legendary' ? null : FUSE[r.id];

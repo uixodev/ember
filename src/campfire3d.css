@@ -1116,3 +1116,8 @@ button.c3-line { padding: 0; min-height: 28px; margin: 0; }
 .c3-swatch, .c3-pick { position: relative; }
 .c3-used { position: absolute; top: -5px; right: -5px; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; background: #1F1A5C; border: 1.5px solid #fff; color: #fff; font: 800 11px/17px var(--font); font-style: normal; text-align: center; pointer-events: none; }
 .c3-pick.on .c3-used { background: #8C7BFF; }
+/* where the gems of a colour were found */
+.cl-from { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; margin: 2px 0 8px; font-size: 13px; line-height: 1.3; }
+.cl-from span { font-weight: 800; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; opacity: .65; }
+.cl-from em { font-style: normal; font-weight: 700; padding: 2px 8px; border-radius: 6px; background: rgba(255, 255, 255, .1); }
+.cl-from em i { font-style: normal; color: #C9BFFF; margin-left: 2px; }

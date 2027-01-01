@@ -110,6 +110,17 @@ function collectionFrom(raw: unknown, fires: Fire[], events: LogEvent[]): Collec
   const levels = fires.map((f) => ({ xp: f.xp, level: levelOfXp(f.xp) }));
   const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : null;
   let c: Collection;
+  function originsFrom(raw: unknown): Collection['origins'] {
+    const out: Collection['origins'] = {};
+    if (!raw || typeof raw !== 'object') return out;
+    for (const [color, m] of Object.entries(raw as Record<string, unknown>)) {
+      if (!(color in PALETTES) || !m || typeof m !== 'object') continue;
+      const row: Record<string, number> = {};
+      for (const [name, n] of Object.entries(m as Record<string, unknown>).slice(0, 60)) if (typeof n === 'number' && n > 0) row[name.slice(0, 60)] = Math.min(1e6, Math.floor(n));
+      if (Object.keys(row).length) out[color] = row;
+    }
+    return out;
+  }
   if (!r) c = collectionFromFires(levels, events.length);
   else {
     const gems: Record<string, number> = {};
@@ -120,7 +131,7 @@ function collectionFrom(raw: unknown, fires: Fire[], events: LogEvent[]): Collec
       ...emptyCollection(),
       lifetimeXp: Math.round(num(r.lifetimeXp, 0, 1e12, 0)), feeds: Math.round(num(r.feeds, 0, 1e9, 0)), levelUps: Math.round(num(r.levelUps, 0, 1e6, 0)),
       daysFed: Math.round(num(r.daysFed, 0, 1e6, 0)), streak: Math.round(num(r.streak, 0, 1e6, 0)), bestStreak: Math.round(num(r.bestStreak, 0, 1e6, 0)),
-      lastDay: typeof r.lastDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.lastDay) ? r.lastDay : '', wood, gems, spent: spentFrom(r.spent), potions: potionsFrom(r.potions), flux: Math.round(num(r.flux ?? r.ash, 0, 1e6, 0)),
+      lastDay: typeof r.lastDay === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.lastDay) ? r.lastDay : '', wood, gems, spent: spentFrom(r.spent), origins: originsFrom(r.origins), potions: potionsFrom(r.potions), flux: Math.round(num(r.flux ?? r.ash, 0, 1e6, 0)),
     };
   }
   return c;
@@ -159,7 +170,7 @@ function groundFrom(raw: unknown): GroundGem[] {
   const out: GroundGem[] = [];
   for (const g of raw as Record<string, unknown>[]) {
     if (!g || typeof g.id !== 'string' || typeof g.color !== 'string' || !(g.color in PALETTES) || !RARITIES.some((r) => r.id === g.rarity)) continue;
-    out.push({ id: g.id.slice(0, 40), color: g.color as PaletteId, rarity: g.rarity as GroundGem['rarity'], x: num(g.x, -60, 60, 0), z: num(g.z, -60, 60, 0), born: num(g.born, 0, 8.64e15, 0) });
+    out.push({ id: g.id.slice(0, 40), color: g.color as PaletteId, rarity: g.rarity as GroundGem['rarity'], x: num(g.x, -60, 60, 0), z: num(g.z, -60, 60, 0), born: num(g.born, 0, 8.64e15, 0), ...(typeof g.from === 'string' && g.from ? { from: g.from.slice(0, 60) } : {}) });
   }
   return out.slice(-40);
 }

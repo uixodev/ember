@@ -30,6 +30,8 @@ export interface Collection {
   wood: Partial<Record<StickKind, number>>;
   /** How many of each gem: key is `${colour}:${rarity}`. */
   gems: Record<string, number>;
+  /** Where the gems of each colour were found: colour, then the name of the fire, then how many you picked up there. */
+  origins: Record<string, Record<string, number>>;
   /** Gems spent on potions or fused away, by the same key. What you can still spend is `gems` minus `spent`. */
   spent: Record<string, number>;
   /** The potions waiting in the rack. */
@@ -38,7 +40,7 @@ export interface Collection {
   flux: number;
 }
 
-export const emptyCollection = (): Collection => ({ lifetimeXp: 0, feeds: 0, levelUps: 0, daysFed: 0, streak: 0, bestStreak: 0, lastDay: '', wood: {}, gems: {}, spent: {}, potions: [], flux: 0 });
+export const emptyCollection = (): Collection => ({ lifetimeXp: 0, feeds: 0, levelUps: 0, daysFed: 0, streak: 0, bestStreak: 0, lastDay: '', wood: {}, gems: {}, origins: {}, spent: {}, potions: [], flux: 0 });
 
 // ---- gems ---------------------------------------------------------------------------------------
 
@@ -90,9 +92,11 @@ export function recordFeed(c: Collection, feed: { kind: StickKind; xp: number; l
   };
 }
 
-export function addGem(c: Collection, d: GemDrop): Collection {
+export function addGem(c: Collection, d: GemDrop, from?: string): Collection {
   const k = gemKey(d);
-  return { ...c, gems: { ...c.gems, [k]: (c.gems[k] ?? 0) + 1 } };
+  const next = { ...c, gems: { ...c.gems, [k]: (c.gems[k] ?? 0) + 1 } };
+  if (!from) return next;
+  return { ...next, origins: { ...c.origins, [d.color]: { ...(c.origins?.[d.color] ?? {}), [from]: (c.origins?.[d.color]?.[from] ?? 0) + 1 } } };
 }
 
 /** A collection for someone who already has fires from before collecting existed. */

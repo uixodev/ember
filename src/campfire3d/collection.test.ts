@@ -83,3 +83,15 @@ describe('fusing', () => {
     expect(c.flux).toBe(100);
   });
 });
+
+describe('gem origins', () => {
+  it('counts where a gem was found, per colour and fire', () => {
+    let c = emptyCollection();
+    c = addGem(c, { color: 'gold', rarity: 'common' }, 'Cleaning');
+    c = addGem(c, { color: 'gold', rarity: 'common' }, 'Cleaning');
+    c = addGem(c, { color: 'gold', rarity: 'common' }, 'Gaming');
+    c = addGem(c, { color: 'gold', rarity: 'common' });
+    expect(c.origins.gold).toEqual({ Cleaning: 2, Gaming: 1 });
+    expect(c.gems['gold:common']).toBe(4);
+  });
+});

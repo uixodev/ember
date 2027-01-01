@@ -491,10 +491,10 @@ export default function Campfire3DPreview() {
     if (!g) return;
     worldRef.current?.collectGem(id);
     setGround((all) => all.filter((x) => x.id !== id));
-    setCollection((c) => addGem(c, { color: g.color, rarity: g.rarity }));
+    setCollection((c) => addGem(c, { color: g.color, rarity: g.rarity }, g.from));
     if (quiet) return;
     play('fed');
-    setToast({ key: Date.now(), text: `${RARITIES.find((x) => x.id === g.rarity)?.name} ${PALETTES[g.color].name} gem collected`, gem: { color: g.color, rarity: g.rarity } });
+    setToast({ key: Date.now(), text: `${RARITIES.find((x) => x.id === g.rarity)?.name} ${PALETTES[g.color].name} gem collected${g.from ? ` from ${g.from}` : ''}`, gem: { color: g.color, rarity: g.rarity } });
   };
   pickUpRef.current = pickUp;
   gemTapRef.current = (id) => pickUp(id);
@@ -504,7 +504,7 @@ export default function Campfire3DPreview() {
     const scale = [0.78, 0.92, 1.08, 1.28][fire.size - 1];
     const a = Math.random() * Math.PI * 2, r = (1.9 + Math.random() * 0.9) * scale;
     const origin = fire.pos ?? { x: 0, z: 0 };
-    const gem: GroundGem = { id: `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, color: drop.color as PaletteId, rarity: drop.rarity, x: origin.x + Math.cos(a) * r, z: origin.z + Math.sin(a) * r, born: Date.now(), fromX: origin.x, fromZ: origin.z };
+    const gem: GroundGem = { id: `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, color: drop.color as PaletteId, rarity: drop.rarity, from: fire.area.name || 'Unnamed', x: origin.x + Math.cos(a) * r, z: origin.z + Math.sin(a) * r, born: Date.now(), fromX: origin.x, fromZ: origin.z };
     if (groundRef.current.length >= 30) pickUpRef.current(groundRef.current[0].id, true);
     setGround((all) => [...all, gem]);
     play('levelUp');

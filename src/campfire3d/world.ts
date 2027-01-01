@@ -71,7 +71,7 @@ export interface LabelPos {
 export interface CameraView { azimuth: number; polar: number; distance?: number }
 
 /** A gem lying on the ground. `born` is when it dropped: a fresh one hops out of its fire, an old one is just there. */
-export interface GroundGem { id: string; color: PaletteId; rarity: Rarity; x: number; z: number; born: number; fromX?: number; fromZ?: number }
+export interface GroundGem { id: string; color: PaletteId; rarity: Rarity; x: number; z: number; born: number; fromX?: number; fromZ?: number; /** The name of the fire it dropped from. */ from?: string }
 
 export interface DragState {
   dragging: boolean;
