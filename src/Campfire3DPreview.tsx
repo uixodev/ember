@@ -36,7 +36,7 @@ import { LEVEL_NAMES, formatSpan, formatWhen } from './engine/format';
 import { DEFAULT_ACTIVE_HOURS, type Level as HeatLevel } from './engine/heat';
 import { CampfireWorld, FIRE_STYLES, MAX_FIRES, layoutFires, type GroundGem, type DragState, type FireStyle, type LabelPos, type Level, type Size } from './campfire3d/world';
 import { CREATURE_IDS, CREATURE_NAMES, autoCreature, type CreatureId, type PetId } from './campfire3d/creatures';
-import { PALETTES, PALETTE_IDS, type PaletteId } from './campfire3d/palettes';
+import { FIRE_COLOR_IDS, PALETTES, type PaletteId } from './campfire3d/palettes';
 import { STICKS, type StickKind } from './campfire3d/sticks';
 import type { FeedEntry } from './store/store';
 import './campfire.css';
@@ -445,6 +445,7 @@ export default function Campfire3DPreview() {
   const resolveCreature = (c: Fire['creature'], id: string): CreatureId | 'none' => (c === 'none' ? 'none' : c !== 'auto' ? c : autoCreature(id));
   // which fires already use each colour and creature, so the pickers can show it
   const usedColors = useMemo(() => { const m = new Map<string, string[]>(); for (const f of shown) m.set(f.color, [...(m.get(f.color) ?? []), f.area.name || 'Unnamed']); return m; }, [shown]);
+  const usedStyles = useMemo(() => { const m = new Map<string, string[]>(); for (const f of shown) m.set(f.style, [...(m.get(f.style) ?? []), f.area.name || 'Unnamed']); return m; }, [shown]);
   const usedCreatures = useMemo(() => { const m = new Map<string, string[]>(); for (const f of shown) { const c = resolveCreature(f.creature, f.area.id); if (c !== 'none') m.set(c, [...(m.get(c) ?? []), f.area.name || 'Unnamed']); } return m; }, [shown]);
   useEffect(() => {
     worldRef.current?.setFires(shown.map((f) => ({ id: f.area.id, level: f.level, progress: f.progress, size: f.size, color: f.color, style: f.style, creature: resolveCreature(f.creature, f.area.id), pos: f.pos, tier: f.tier, ruin: f.ruin, smoke: f.smoke, frozen: f.frozen, focus: f.focus, glow: !!(f.glow && f.glow > now), heat: f.pct, logs: f.burning?.map((b) => ({ id: b.id, kind: b.kind })) })));
@@ -823,9 +824,9 @@ export default function Campfire3DPreview() {
       }
     }
     if (!free(pos.x, pos.z)) { for (let radius = 0; radius <= 40 && !free(pos.x, pos.z); radius += 1) for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2; const x = Math.max(-22, Math.min(22, aim.x + Math.cos(a) * radius)), z = Math.max(-22, Math.min(22, aim.z + Math.sin(a) * radius)); if (free(x, z)) { pos = { x, z }; break; } } }
-    const f = mk(`new-${Date.now()}`, '', 0, 50, 2, PALETTE_IDS[fires.length % PALETTE_IDS.length]);
+    const f = mk(`new-${Date.now()}`, '', 0, 50, 2, FIRE_COLOR_IDS.find((c) => !fires.some((x) => x.color === c && !x.archivedAt)) ?? FIRE_COLOR_IDS[fires.length % FIRE_COLOR_IDS.length]);
     f.pos = pos;
-    f.creature = CREATURE_IDS[fires.length % CREATURE_IDS.length];
+    f.creature = CREATURE_IDS.find((c) => !usedCreatures.has(c)) ?? CREATURE_IDS[fires.length % CREATURE_IDS.length];
     setFires((all) => [...all, f]);
     setSel(f.area.id); setTab('size'); setPanel(null); setHint(false); setToolsOpen(false);
     setPlacingId(f.area.id); setMoving(true);
@@ -1044,25 +1045,29 @@ export default function Campfire3DPreview() {
               {tab === 'colour' && (
                 <>
                 <div className="c3-swatches" role="radiogroup" aria-label="Fire colour">
-                  {PALETTE_IDS.map((id) => (
+                  {FIRE_COLOR_IDS.map((id) => (
                     <button key={id} type="button" role="radio" aria-checked={chosen.color === id} aria-label={`${PALETTES[id].name}${usedColors.get(id) ? `, used by ${usedColors.get(id)!.join(', ')}` : ', not used yet'}`} title={`${PALETTES[id].name}${usedColors.get(id) ? ` · used by ${usedColors.get(id)!.join(', ')}` : ' · not used yet'}`}
                       className={`c3-swatch${chosen.color === id ? ' on' : ''}`} style={{ background: PALETTES[id].swatch }} onClick={() => patch({ color: id })}>
                       {usedColors.get(id) && <i className="c3-used">{usedColors.get(id)!.length}</i>}
                     </button>
                   ))}
                 </div>
-                <span className="camp-size-note">The number shows how many fires use a colour; no number means it is free. {PALETTE_IDS.filter((id) => !usedColors.has(id)).length} of {PALETTE_IDS.length} are still free.{(usedColors.get(chosen.color)?.length ?? 0) > 1 ? ` ${PALETTES[chosen.color].name} is on ${usedColors.get(chosen.color)!.length} fires: ${usedColors.get(chosen.color)!.join(', ')}.` : ''}</span>
+                <span className="camp-size-note">The number shows how many fires use a colour; no number means it is free. {FIRE_COLOR_IDS.filter((id) => !usedColors.has(id)).length} of {FIRE_COLOR_IDS.length} are still free.{(usedColors.get(chosen.color)?.length ?? 0) > 1 ? ` ${PALETTES[chosen.color].name} is on ${usedColors.get(chosen.color)!.length} fires: ${usedColors.get(chosen.color)!.join(', ')}.` : ''}</span>
                 </>
               )}
               {tab === 'style' && (
+                <>
                 <div className="c3-picks" role="radiogroup" aria-label="Fire style">
                   {FIRE_STYLES.map((x) => (
                     <button key={x.id} type="button" role="radio" aria-checked={chosen.style === x.id} aria-label={x.name} className={`c3-pick${chosen.style === x.id ? ' on' : ''}`} onClick={() => patch({ style: x.id })}>
                       <span className="c3-pick-img">{styleIcons[x.id] ? <img src={styleIcons[x.id]} alt="" draggable={false} /> : <i className="c3-pick-wait" />}</span>
                       <b>{x.name}</b>
+                      {usedStyles.get(x.id) && <i className="c3-used" title={`Used by ${usedStyles.get(x.id)!.join(', ')}`}>{usedStyles.get(x.id)!.length}</i>}
                     </button>
                   ))}
                 </div>
+                <span className="camp-size-note">The number shows how many fires use a style; no number means it is free. {FIRE_STYLES.filter((x) => !usedStyles.has(x.id)).length} of {FIRE_STYLES.length} are still free.</span>
+                </>
               )}
               {tab === 'creature' && (
                 <>
