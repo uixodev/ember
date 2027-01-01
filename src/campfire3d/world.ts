@@ -19,7 +19,7 @@ export type Level = 0 | 1 | 2 | 3;
 export type Size = 1 | 2 | 3 | 4;
 
 /** How the flames look and move. */
-export type FireStyle = 'camp' | 'inferno' | 'torch' | 'swirl' | 'wisp' | 'candle' | 'crystal' | 'bonfire' | 'ring' | 'fountain' | 'twin' | 'nova' | 'lotus' | 'meadow' | 'halo' | 'fireflies' | 'crown' | 'tornado' | 'helix' | 'henge' | 'volcano' | 'rose' | 'trio' | 'comet' | 'whirl' | 'magic' | 'melting' | 'smoke';
+export type FireStyle = 'camp' | 'inferno' | 'torch' | 'swirl' | 'wisp' | 'candle' | 'crystal' | 'bonfire' | 'ring' | 'fountain' | 'twin' | 'nova' | 'lotus' | 'meadow' | 'halo' | 'fireflies' | 'crown' | 'tornado' | 'helix' | 'henge' | 'volcano' | 'rose' | 'trio' | 'comet' | 'whirl' | 'magic';
 /** Styles whose flames float and drift in the air instead of standing on the coals. */
 const FLOATING: ReadonlySet<FireStyle> = new Set<FireStyle>(['wisp', 'halo', 'fireflies', 'comet']);
 /** Styles whose whole flame group slowly turns. */
@@ -32,7 +32,7 @@ export const FIRE_STYLES: { id: FireStyle; name: string }[] = [
   { id: 'halo', name: 'Halo' }, { id: 'fireflies', name: 'Fireflies' }, { id: 'crown', name: 'Crown' }, { id: 'tornado', name: 'Tornado' },
   { id: 'helix', name: 'Helix' }, { id: 'henge', name: 'Henge' }, { id: 'volcano', name: 'Volcano' }, { id: 'rose', name: 'Rose' },
   { id: 'trio', name: 'Trio' }, { id: 'comet', name: 'Comet' },
-  { id: 'whirl', name: 'Whirl' }, { id: 'magic', name: 'Magic flame' }, { id: 'melting', name: 'Melting fire' }, { id: 'smoke', name: 'Smoke fire' },
+  { id: 'whirl', name: 'Whirl' }, { id: 'magic', name: 'Magic flame' },
 ];
 
 export interface FireSpec {
@@ -467,18 +467,6 @@ export class CampfireWorld {
       out.push({ x: -0.34, z: 0.05, w: 1.0, h: 1.7, shape: 'curlL', speed: 1.6 });
       out.push({ x: 0.34, z: -0.05, w: 1.0, h: 1.5, shape: 'curl', speed: 1.8 });
       out.push({ x: 0, z: 0.1, w: 0.5, h: 0.8, shape: 'core', speed: 2 });
-    } else if (style === 'melting') {
-      // a broad flame with several peaks on a wide, soft skirt, and round drips hanging off the lower edge
-      ring(1, 0, 1.9, 2.1, 0.95);
-      for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2 + 0.3; out.push({ x: Math.cos(a) * 0.42, z: Math.sin(a) * 0.42, w: 0.8, h: i % 2 ? 1.05 : 1.5, shape: 'round', speed: 1.2 + (i % 3) * 0.2 }); }
-      ring(8, 0.62, 0.55, 0.75, 1.3, 'round', 0.8, -0.1);
-      for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2 + 0.1; out.push({ x: Math.cos(a) * 0.86, z: Math.sin(a) * 0.86, w: 0.6, h: 0.42 + (i % 3) * 0.16, shape: 'drip', speed: 0.5 }); }
-    } else if (style === 'smoke') {
-      // a flame underneath, and plumes of purple smoke curling up behind and above it
-      ring(1, 0, 1.6, 1.8, 1.0, 'curl', 1.5); ring(3, 0.3, 1.0, 1.4, 0.95, 'curlL', 1.7); ring(6, 0.5, 0.5, 0.8, 1.05, 'round', 1.6);
-      out.push({ x: -0.05, z: -0.5, w: 0.75, h: 2.5, shape: 'smoke', speed: 0.7 });
-      out.push({ x: 0.35, z: -0.45, w: 0.55, h: 2.0, shape: 'smoke', speed: 0.9 });
-      out.push({ x: -0.4, z: -0.3, w: 0.45, h: 1.7, shape: 'smoke', speed: 1.1 });
     } else {
       // wisps: small flames that float and drift around above the coals
       for (let i = 0; i < 8; i++) out.push({ x: 0, z: 0, w: 0.3 + r() * 0.08, h: 0.55 + r() * 0.3, shape: i % 2 ? 'curl' : 'curlL', speed: 1.4 + r(), orbitR: 0.28 + r() * 0.5, orbitA: r() * 6.28, hover: 0.5 + r() * 0.9 });

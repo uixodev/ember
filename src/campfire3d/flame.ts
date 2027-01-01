@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 /** The overall shape of one flame. */
-export type FlameShape = 'round' | 'slim' | 'crystal' | 'core' | 'curl' | 'curlL' | 'drop' | 'drip' | 'smoke';
+export type FlameShape = 'round' | 'slim' | 'crystal' | 'core' | 'curl' | 'curlL' | 'drop';
 
 function colorize(g: THREE.BufferGeometry, ramp: string[]): void {
   const stops = ramp.map((c) => new THREE.Color(c));
@@ -32,8 +32,6 @@ export function flameGeometry(ramp: string[], shape: FlameShape = 'round'): THRE
     if (shape === 'crystal') r = 0.5 * (1 - t) * (1 + 0.28 * Math.sin(Math.PI * t * 1.3));
     else if (shape === 'slim') r = 0.34 * Math.pow(1 - Math.pow(t, 1.35), 0.9);
     else if (shape === 'drop') r = 0.5 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.62)), 0.85) * (1 - 0.15 * t);
-    else if (shape === 'drip') r = t < 0.42 ? 0.46 * Math.sqrt(Math.max(0, 1 - Math.pow((0.42 - t) / 0.42, 2))) : 0.46 * (1 - 0.6 * Math.pow((t - 0.42) / 0.58, 1.4));
-    else if (shape === 'smoke') r = 0.5 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.75)), 0.7) * (0.8 + 0.3 * t);
     else if (shape === 'curl' || shape === 'curlL') r = 0.4 * Math.pow(1 - Math.pow(t, 1.3), 0.85);
     else r = 0.5 * Math.pow(1 - Math.pow(t, 1.55), 0.78);
     pts.push(new THREE.Vector2(Math.max(0, r), t));
@@ -44,11 +42,7 @@ export function flameGeometry(ramp: string[], shape: FlameShape = 'round'): THRE
   for (let i = 0; i < pos.count; i++) {
     const t = Math.min(1, Math.max(0, pos.getY(i)));
     let x = pos.getX(i), z = pos.getZ(i);
-    if (shape === 'smoke') {
-      // a billowing plume that sways one way and then back as it climbs
-      x += 0.55 * t * Math.sin(t * Math.PI * 1.9 + 0.3);
-      z += 0.3 * t * Math.sin(t * Math.PI * 1.9 + 2.0);
-    } else if (shape === 'curl' || shape === 'curlL') {
+    if (shape === 'curl' || shape === 'curlL') {
       // an S that also winds round as it climbs, so it looks curved from every side, not only from the front
       const side = shape === 'curl' ? 1 : -1;
       const w = t * Math.PI * 1.7;
@@ -58,7 +52,6 @@ export function flameGeometry(ramp: string[], shape: FlameShape = 'round'): THRE
     pos.setXYZ(i, x, pos.getY(i), z);
   }
   g.computeVertexNormals();
-  // smoke is purple whatever the fire's colour, paler towards the top
-  colorize(g, shape === 'smoke' ? ['#6C5AC8', '#7B69D8', '#8D7CE6', '#A092F0', '#B4A9F6'] : shape === 'core' ? [ramp[0], ramp[0], ramp[1], ramp[1], ramp[2]] : ramp);
+  colorize(g, shape === 'core' ? [ramp[0], ramp[0], ramp[1], ramp[1], ramp[2]] : ramp);
   return g;
 }
