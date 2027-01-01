@@ -6,7 +6,11 @@ import { VitePWA } from 'vite-plugin-pwa';
 // Tests build dates in local time; pin the zone so they behave the same everywhere.
 process.env.TZ = process.env.VITEST ? 'UTC' : process.env.TZ;
 
+// Which build this is, shown in Options so you can tell if the page is the newest one.
+const SHA = (process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.GITHUB_SHA ?? 'dev').slice(0, 7);
+
 export default defineConfig({
+  define: { __BUILD_SHA__: JSON.stringify(SHA), __BUILD_TIME__: JSON.stringify(new Date().toISOString()) },
   // GitHub Pages serves from /<repo>/, set VITE_BASE=/ember/ there.
   base: process.env.VITE_BASE ?? '/',
   plugins: [

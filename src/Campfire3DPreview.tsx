@@ -1196,6 +1196,7 @@ export default function Campfire3DPreview() {
                 <button type="button" className="op-btn danger" disabled={fires.length === 0 && events.length === 0} onClick={() => setConfirmReset(true)}>Erase everything</button>
               </div>
             </div>
+            <p className="op-version" title="If this does not match the newest deployment, the page is an old copy">Version {__BUILD_SHA__} · built {new Date(__BUILD_TIME__).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>
 
             {SANDBOX && chosen && (
               <div className="op-group">
