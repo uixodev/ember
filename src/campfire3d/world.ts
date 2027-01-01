@@ -19,7 +19,7 @@ export type Level = 0 | 1 | 2 | 3;
 export type Size = 1 | 2 | 3 | 4;
 
 /** How the flames look and move. */
-export type FireStyle = 'camp' | 'inferno' | 'torch' | 'swirl' | 'wisp' | 'candle' | 'crystal' | 'bonfire' | 'ring' | 'fountain' | 'twin' | 'nova' | 'lotus' | 'meadow' | 'halo' | 'fireflies' | 'crown' | 'tornado' | 'helix' | 'henge' | 'volcano' | 'rose' | 'trio' | 'comet' | 'whirl' | 'magic' | 'melting' | 'smoke';
+export type FireStyle = 'camp' | 'inferno' | 'torch' | 'swirl' | 'wisp' | 'candle' | 'crystal' | 'bonfire' | 'ring' | 'fountain' | 'twin' | 'nova' | 'lotus' | 'meadow' | 'halo' | 'fireflies' | 'crown' | 'tornado' | 'helix' | 'henge' | 'volcano' | 'rose' | 'trio' | 'comet' | 'whirl' | 'magic' | 'melting';
 /** Styles whose flames float and drift in the air instead of standing on the coals. */
 const FLOATING: ReadonlySet<FireStyle> = new Set<FireStyle>(['wisp', 'halo', 'fireflies', 'comet']);
 /** Styles whose whole flame group slowly turns. */
@@ -32,7 +32,7 @@ export const FIRE_STYLES: { id: FireStyle; name: string }[] = [
   { id: 'halo', name: 'Halo' }, { id: 'fireflies', name: 'Fireflies' }, { id: 'crown', name: 'Crown' }, { id: 'tornado', name: 'Tornado' },
   { id: 'helix', name: 'Helix' }, { id: 'henge', name: 'Henge' }, { id: 'volcano', name: 'Volcano' }, { id: 'rose', name: 'Rose' },
   { id: 'trio', name: 'Trio' }, { id: 'comet', name: 'Comet' },
-  { id: 'whirl', name: 'Whirl' }, { id: 'magic', name: 'Magic flame' }, { id: 'melting', name: 'Melting fire' }, { id: 'smoke', name: 'Smoke fire' },
+  { id: 'whirl', name: 'Whirl' }, { id: 'magic', name: 'Magic flame' }, { id: 'melting', name: 'Melting fire' },
 ];
 
 export interface FireSpec {
@@ -166,7 +166,6 @@ export class CampfireWorld {
   private readonly flameGeos = new Map<string, THREE.BufferGeometry>();
   private creaturesAlways = false;
   private readonly poolTex = new Map<PaletteId, THREE.CanvasTexture>();
-  private readonly billTex = new Map<string, THREE.CanvasTexture>();
   private coldTex!: THREE.CanvasTexture;
   private readonly flameMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
   private readonly holoMat = holoMaterial();
@@ -342,8 +341,6 @@ export class CampfireWorld {
   /** Apply a fire's colour: flames, coals and the glow on the ground. */
   private paint(f: FireObj, id: PaletteId): void {
     f.tongues.forEach((t) => { t.mesh.geometry = this.flameFor(id, t.shape); });
-    const bb = f.flames.userData.bill as THREE.Sprite | undefined;
-    if (bb) { (bb.material as THREE.SpriteMaterial).map = this.billboardFor(bb.userData.style, id); bb.material.needsUpdate = true; }
     const mk = f.flames.userData.magic as ReturnType<CampfireWorld['magicKit']> | undefined;
     if (mk) { mk.mats[0].color.set(PALETTES[id].ramp[1]); mk.mats[1].color.set(PALETTES[id].ramp[0]); mk.sprites.forEach((m) => m.color.set(PALETTES[id].ramp[1])); }
     this.dropCreature(f);
@@ -356,18 +353,28 @@ export class CampfireWorld {
 
   // ---- building -------------------------------------------------------------------------------
 
-  /** Painted flames: a picture of the fire that turns to face the camera, so it reads the same from every side. */
-  private billboardFor(style: 'melting' | 'smoke', color: PaletteId): THREE.CanvasTexture {
-    const key = `${style}:${color}`;
-    let t = this.billTex.get(key);
-    if (t) return t;
-    const ramp = PALETTES[color].ramp;
-    const W = 512, H = style === 'smoke' ? 768 : 640;
+  /** Melting fire: a painted flame that always faces the camera. Wax-like drips swell at its lower edge, stretch, let go
+   *  and fall, and the peaks on top lick up and down. Redrawn a few times a second from the fire's own colours. */
+  private meltingKit(color: PaletteId): { sprite: THREE.Sprite; draw: (t: number, color: PaletteId) => void } {
+    const W = 384, H = 480;
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const g = c.getContext('2d')!;
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    this.textures.push(tex);
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
+    const sprite = new THREE.Sprite(mat);
+    sprite.center.set(0.5, 0.0);
+    sprite.userData.w = 2.0; sprite.userData.h = 2.7;
+    sprite.scale.set(2.0, 2.7, 1);
+    this.disposables.push(mat);
     type P = [number, number];
-    const blob = (pts: P[], fill: string, sx = 1, sy = 1, ax = 0.5, ay = 0.95, dy = 0) => {
-      const q = pts.map(([x, y]) => [(ax + (x - ax) * sx) * W, (ay + (y - ay) * sy + dy) * H] as P);
+    const Y0 = 0.68;
+    const DRIPS: { x: number; len: number; ph: number }[] = [
+      { x: 0.15, len: 0.2, ph: 0.1 }, { x: 0.29, len: 0.27, ph: 0.55 }, { x: 0.43, len: 0.16, ph: 0.3 },
+      { x: 0.58, len: 0.29, ph: 0.85 }, { x: 0.72, len: 0.19, ph: 0.45 }, { x: 0.86, len: 0.24, ph: 0.7 },
+    ];
+    const smooth = (pts: P[], fill: string, k: number, ax: number, ay: number) => {
+      const q = pts.map(([x, y]) => [(ax + (x - ax) * k) * W, (ay + (y - ay) * k) * H] as P);
       const n = q.length, mid = (a: P, b: P): P => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
       g.beginPath();
       const m0 = mid(q[n - 1], q[0]);
@@ -375,47 +382,43 @@ export class CampfireWorld {
       for (let i = 0; i < n; i++) { const m = mid(q[i], q[(i + 1) % n]); g.quadraticCurveTo(q[i][0], q[i][1], m[0], m[1]); }
       g.closePath(); g.fillStyle = fill; g.fill();
     };
-    if (style === 'melting') {
-      const body: P[] = [[0.5, 0.02], [0.58, 0.22], [0.63, 0.42], [0.71, 0.34], [0.8, 0.2], [0.85, 0.4], [0.92, 0.56], [0.95, 0.72], [0.93, 0.8]];
-      const drips: [number, number][] = [[0.86, 0.14], [0.76, 0.2], [0.66, 0.08], [0.55, 0.22], [0.45, 0.1], [0.34, 0.19], [0.23, 0.07], [0.13, 0.15]];
+    const draw = (t: number, id: PaletteId) => {
+      const ramp = PALETTES[id].ramp;
+      g.clearRect(0, 0, W, H);
+      const w = (i: number, sp = 1) => Math.sin(t * 2.3 * sp + i * 1.9) * 0.018;
+      // the top edge: peaks that lick up and down
+      const top: P[] = [[0.5, 0.03 + w(0)], [0.58, 0.2], [0.63, 0.4 + w(1)], [0.72, 0.34], [0.8, 0.18 + w(2, 1.3)], [0.86, 0.36], [0.92, 0.5 + w(3)], [0.96, 0.64], [0.94, Y0 - 0.02]];
+      const left: P[] = [[0.06, Y0 - 0.02], [0.04, 0.64], [0.08, 0.5 + w(4)], [0.15, 0.4], [0.2, 0.22 + w(5, 1.2)], [0.28, 0.36], [0.36, 0.44 + w(6)], [0.42, 0.22 + w(7, 0.9)]];
+      // the bottom edge, right to left: each drip swells, stretches, lets go, and the bit that let go falls
       const bottom: P[] = [];
-      for (const [x, len] of drips) { bottom.push([x + 0.035, 0.78], [x + 0.04, 0.78 + len * 0.65], [x, 0.78 + len * 1.25], [x - 0.04, 0.78 + len * 0.65], [x - 0.035, 0.78]); }
-      const left: P[] = [[0.07, 0.8], [0.04, 0.68], [0.08, 0.54], [0.15, 0.44], [0.2, 0.22], [0.28, 0.34], [0.36, 0.44], [0.42, 0.24]];
-      const pts = [...body, ...bottom, ...left];
-      [[1, ramp[3]], [0.8, ramp[2]], [0.58, ramp[1]], [0.36, ramp[0]]].forEach(([k, col]) => blob(pts, col as string, k as number, k as number, 0.5, 0.9));
-    } else {
-      // purple smoke: two plumes that sway, each a pale core inside a darker edge
-      const plume = (cx: number, y0: number, y1: number, amp: number, wid: number, phase: number) => {
-        const L: P[] = [], R: P[] = [];
-        for (let i = 0; i <= 14; i++) {
-          const u = i / 14, y = y0 + (y1 - y0) * u;
-          const x = cx + amp * Math.sin(u * 5.6 + phase) * (0.3 + u);
-          const w = wid * (0.45 + Math.sin(Math.PI * Math.min(1, u * 1.15)) * 0.8) * (1 - 0.25 * u);
-          L.push([x - w, y]); R.push([x + w, y]);
-        }
-        const pts = [...L, ...R.reverse()];
-        [[1, '#6C5AC8'], [0.72, '#8D7CE6'], [0.42, '#B4A9F6']].forEach(([k, col]) => blob(pts, col as string, k as number, 1, cx, 0.5));
-      };
-      plume(0.5, 0.6, 0.02, 0.12, 0.16, 0.4);
-      plume(0.66, 0.52, 0.14, 0.08, 0.09, 2.6);
-      const flame: P[] = [[0.56, 0.4], [0.62, 0.55], [0.74, 0.7], [0.78, 0.86], [0.66, 0.98], [0.36, 0.98], [0.24, 0.86], [0.27, 0.7], [0.4, 0.58], [0.44, 0.46]];
-      [[1, ramp[3]], [0.78, ramp[2]], [0.55, ramp[1]], [0.32, ramp[0]]].forEach(([k, col]) => blob(flame, col as string, k as number, k as number, 0.5, 0.97));
-    }
-    t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    this.billTex.set(key, t); this.textures.push(t);
-    return t;
-  }
-
-  private billboardKit(style: 'melting' | 'smoke', color: PaletteId): THREE.Sprite {
-    const m = new THREE.SpriteMaterial({ map: this.billboardFor(style, color), transparent: true, depthWrite: false });
-    const sp = new THREE.Sprite(m);
-    sp.center.set(0.5, 0.02);
-    sp.userData.style = style;
-    sp.userData.w = style === 'smoke' ? 2.0 : 1.9;
-    sp.userData.h = style === 'smoke' ? 3.0 : 2.3;
-    sp.scale.set(sp.userData.w, sp.userData.h, 1);
-    this.disposables.push(m);
-    return sp;
+      const drops: { x: number; y: number; r: number; a: number }[] = [];
+      [...DRIPS].reverse().forEach((d) => {
+        const cyc = (t * 0.28 + d.ph) % 1;
+        const grow = cyc < 0.72 ? 1 - Math.pow(1 - cyc / 0.72, 2) : Math.max(0, 1 - (cyc - 0.72) / 0.1);
+        const len = d.len * grow + 0.004;
+        const wd = 0.042 * (0.7 + 0.3 * grow);
+        bottom.push([d.x + wd * 1.3, Y0], [d.x + wd * 0.8, Y0 + len * 0.55], [d.x + wd * 1.25, Y0 + len * 0.9], [d.x, Y0 + len + wd * 1.1], [d.x - wd * 1.25, Y0 + len * 0.9], [d.x - wd * 0.8, Y0 + len * 0.55], [d.x - wd * 1.3, Y0]);
+        if (cyc >= 0.72) { const f = (cyc - 0.72) / 0.28; drops.push({ x: d.x, y: Y0 + d.len + wd * 1.1 + f * f * (1 - Y0 - d.len) , r: 0.03 * (1 - 0.6 * f), a: 1 - f }); }
+        else if (cyc > 0.55) { /* the bulb is about to go: it sags */ }
+        bottom.push([d.x - wd * 2.6, Y0 - 0.012]);
+      });
+      const pts = [...top, ...bottom, ...left];
+      const anchorX = 0.5, anchorY = 0.72;
+      ([[1, ramp[3]], [0.82, ramp[2]], [0.6, ramp[1]], [0.38, ramp[0]]] as [number, string][]).forEach(([k, col]) => smooth(pts, col, k, anchorX, anchorY));
+      // falling drops: small flames of the same layers, thinning out as they fall
+      for (const d of drops) {
+        if (d.a <= 0.02) continue;
+        ([[1, ramp[3]], [0.62, ramp[1]]] as [number, string][]).forEach(([k, col]) => {
+          g.fillStyle = col;
+          g.beginPath();
+          g.ellipse(d.x * W, d.y * H, d.r * W * k * 0.9, d.r * H * k * 1.25, 0, 0, Math.PI * 2);
+          g.fill();
+        });
+      }
+      tex.needsUpdate = true;
+    };
+    draw(0.5, color);
+    return { sprite, draw };
   }
 
   /** The extras of the Magic flame: a tilted glowing ring with a bead running round it, and four sparkles. */
@@ -532,9 +535,9 @@ export class CampfireWorld {
       out.push({ x: -0.34, z: 0.05, w: 1.0, h: 1.7, shape: 'curlL', speed: 1.6 });
       out.push({ x: 0.34, z: -0.05, w: 1.0, h: 1.5, shape: 'curl', speed: 1.8 });
       out.push({ x: 0, z: 0.1, w: 0.5, h: 0.8, shape: 'core', speed: 2 });
-    } else if (style === 'melting' || style === 'smoke') {
-      // drawn as one painted picture that always faces you (see billboard); this tongue is only here for its height
-      out.push({ x: 0, z: 0, w: 0.001, h: style === 'smoke' ? 2.6 : 2.0, shape: 'round', speed: 1 });
+    } else if (style === 'melting') {
+      // drawn as one painted picture that always faces you (see meltingKit); this tongue is only here for its height
+      out.push({ x: 0, z: 0, w: 0.001, h: 2.0, shape: 'round', speed: 1 });
     } else {
       // wisps: small flames that float and drift around above the coals
       for (let i = 0; i < 8; i++) out.push({ x: 0, z: 0, w: 0.3 + r() * 0.08, h: 0.55 + r() * 0.3, shape: i % 2 ? 'curl' : 'curlL', speed: 1.4 + r(), orbitR: 0.28 + r() * 0.5, orbitA: r() * 6.28, hover: 0.5 + r() * 0.9 });
@@ -590,7 +593,7 @@ export class CampfireWorld {
       tongues.push({ mesh: m, shape: p.shape, baseW: p.w, baseH: p.h, phase: r() * 10, speed: p.speed ?? 1.6 + r() * 1.6, need: n / plan.length, x: p.x, z: p.z, orbitR: p.orbitR ?? 0, orbitA: p.orbitA ?? 0, hover: p.hover ?? 0, lean: p.lean ?? NaN });
     });
 
-    if (spec.style === 'melting' || spec.style === 'smoke') { const sp = this.billboardKit(spec.style, spec.color); fireGroup.add(sp); fireGroup.userData.bill = sp; }
+    if (spec.style === 'melting') { const kit = this.meltingKit(spec.color); fireGroup.add(kit.sprite); fireGroup.userData.melt = { ...kit, drawn: -1 }; }
     if (spec.style === 'magic') { const kit = this.magicKit(spec.color); fireGroup.add(kit.group); fireGroup.userData.magic = kit; }
 
     const hotPool = new THREE.Mesh(this.discGeo, new THREE.MeshBasicMaterial({ map: this.poolFor(spec.color), transparent: true, depthWrite: false, opacity: 0 }));
@@ -1072,7 +1075,7 @@ export class CampfireWorld {
           }
           flames.add(mesh);
         }
-        if (id === 'melting' || id === 'smoke') flames.add(this.billboardKit(id, color));
+        if (id === 'melting') { const kit = this.meltingKit(color); kit.draw(1.7, color); flames.add(kit.sprite); }
         if (id === 'magic') { const kit = this.magicKit(color); flames.add(kit.group); kit.pivot.rotation.y = 0.6; kit.stars.forEach((sp) => { sp.scale.setScalar(sp.userData.base * 1.2); }); }
         group.rotation.y = 0.4;
         scene.add(group);
@@ -1481,13 +1484,16 @@ export class CampfireWorld {
           }
         }
       }
-      const bb = f.flames.userData.bill as THREE.Sprite | undefined;
-      if (bb) {
+      const mt = f.flames.userData.melt as { sprite: THREE.Sprite; draw: (t: number, c: PaletteId) => void; drawn: number; paintedColor?: PaletteId | null } | undefined;
+      if (mt) {
         const on = Math.min(1, F * 1.25);
-        bb.visible = on > 0.04;
-        const sway = calm ? 0 : Math.sin(t * 1.7 + f.index) * 0.035 + Math.sin(t * 3.1) * 0.015;
-        bb.scale.set(bb.userData.w * (0.55 + 0.45 * on) * (1 + sway * 0.6) * boost, bb.userData.h * (0.25 + 0.75 * on) * (1 + (calm ? 0 : Math.sin(t * 2.6 + f.index * 2) * 0.05)) * boost, 1);
-        (bb.material as THREE.SpriteMaterial).rotation = sway;
+        mt.sprite.visible = on > 0.04;
+        // repaint about 20 times a second (once, when motion is reduced)
+        const tt = calm ? 0.5 : t * 1 + f.index * 3.1;
+        if (mt.sprite.visible && (mt.drawn < 0 || (!calm && tt - mt.drawn > 0.05) || f.paintedColor !== mt.paintedColor)) { mt.draw(tt, f.spec.color); mt.drawn = tt; mt.paintedColor = f.paintedColor; }
+        const sway = calm ? 0 : Math.sin(t * 1.6 + f.index) * 0.02;
+        mt.sprite.scale.set(mt.sprite.userData.w * (0.6 + 0.4 * on) * boost, mt.sprite.userData.h * (0.3 + 0.7 * on) * boost, 1);
+        (mt.sprite.material as THREE.SpriteMaterial).rotation = sway;
       }
       const mk = f.flames.userData.magic as ReturnType<CampfireWorld['magicKit']> | undefined;
       if (mk) {
