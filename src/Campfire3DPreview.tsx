@@ -277,24 +277,7 @@ export default function Campfire3DPreview() {
     setSay({ text, key: lastSay.current });
     window.setTimeout(() => setSay((c) => (c && c.key === lastSay.current ? null : c)), 5600);
   }, []);
-  useEffect(() => {
-    const pick = <T,>(l: T[]): T => l[Math.floor(Math.random() * l.length)];
-    const id = window.setInterval(() => {
-      const pet = petRef.current;
-      if (!pet || !pet.inView || document.hidden) return;
-      if (Date.now() - lastSay.current < 24_000 + Math.random() * 22_000) return;
-      const name = nameOfRef.current(pet.target);
-      const lines = pet.mood === 'sad'
-        ? ['It is getting cold here…', 'Brr. Could we feed one?', 'Somebody is waiting for wood.', 'Shhh, the embers are sleepy.']
-        : pet.mood === 'happy'
-          ? ['So warm and cosy!', 'Look how it glows!', 'This is my favourite spot.', 'Cinder approves. Very bright!', 'Tiny sparks are dancing!']
-          : ['Hm, what is burning today?', 'A calm evening.', 'Did you drink some water?', 'One small stick is enough.', 'Tick, tick, tick…'];
-      if (name && pet.walking) lines.push(`Off to see ${name}!`, `How is ${name} doing?`);
-      speak(pick(lines));
-    }, 3000);
-    return () => window.clearInterval(id);
-  }, [speak]);
-
+  // the companion only talks when you tap it (or when a potion makes it chat)
   // tapping the companion makes it say something
   const petTapRef = useRef<() => void>(() => undefined);
   petTapRef.current = () => {
@@ -520,7 +503,6 @@ export default function Campfire3DPreview() {
     play('woodBurn'); window.setTimeout(() => playHeat(to), 450);
     if (stickId) worldRef.current?.consumeStick(stickId); else worldRef.current?.flare(fire.area.id);
     worldRef.current?.cheerCompanion(fire.area.id);
-    speak(['Yum! Thank you!', 'Oooh, that smells good!', 'Warm! Warm! Warm!', 'Great job!', 'More sparks!'][Math.floor(Math.random() * 5)]);
     const gain = STICKS[kind].gain;
     // XP: what the wood is worth, doubled when the fire is Warm and tripled when it is Hot. Nothing is wasted.
     const mult = xpMultiplier(fire.level);
